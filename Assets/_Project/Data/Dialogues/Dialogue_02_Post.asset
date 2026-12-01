@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f7eb367c13169478e34cf309609beb, type: 3}
+  m_Name: Dialogue_02_Post
+  m_EditorClassIdentifier: DiosPunk.Flow::DiosPunk.Flow.DialogueData
+  _lines:
+  - speaker: 
+    text: "Los instrumentos se sincronizan triunfalmente en una melod\xEDa con m\xE1s
+      ruido que armon\xEDa. Sue\xF1os Punk Rock no comienza con un cover como muchas
+      otras bandas, sino con las canciones escritas por su Dios."
+    portrait: {fileID: 0}
+  - speaker: 
+    text: "La mam\xE1 de dicho Dios irrumpe en la habitaci\xF3n aprovechando la pausa
+      que trajo el final de la canci\xF3n. Los hab\xEDa llamado hace rato para tomar
+      la merienda."
+    portrait: {fileID: 0}
+  - speaker: 
+    text: "Uno de los integrantes de la banda sonr\xEDe para sus adentros al ver
+      la sombr\xEDa figura encapuchada de su compa\xF1ero mojando vainillas en chocolatada."
+    portrait: {fileID: 0}
+  _choicePrompt: 
+  _choices: []

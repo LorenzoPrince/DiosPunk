@@ -36,8 +36,10 @@ namespace DiosPunk.Flow
                 _levelButtons[i].interactable = unlocked;
                 if (i < _levelLabels.Length)
                 {
+                    // El título del nivel ya trae el número ("Nivel 1 - Nace el Dios Punk"): el guion pasa a dos líneas.
+                    // Se arma solo al refrescar el selector (evento), nunca por frame.
                     _levelLabels[i].text = unlocked
-                        ? "NIVEL " + (i + 1) + "\n" + levels[i].Title
+                        ? levels[i].Title.Replace(" - ", "\n")
                         : "NIVEL " + (i + 1) + "\nBloqueado";
                 }
             }

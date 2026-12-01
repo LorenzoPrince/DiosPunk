@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 namespace DiosPunk.Flow
 {
     /// <summary>
-    /// Orquestador de la escena Gameplay: narrativa pre-nivel, preparación, canción, pausa, Game Over y
-    /// resultados. El nivel a jugar viene de GameSession. Para salir al menú o cambiar de nivel carga otra
+    /// Orquestador de la escena Gameplay: narrativa pre-nivel, preparación, canción, pausa, Game Over,
+    /// narrativa pos-nivel (opcional) y resultados. El nivel a jugar viene de GameSession. Para salir al menú o cambiar de nivel carga otra
     /// escena con el SceneLoader (lo que libera la canción actual).
     /// </summary>
     public sealed class GameplayFlowController : FlowControllerBase
@@ -31,6 +31,8 @@ namespace DiosPunk.Flow
 
         [Header("Pantallas")]
         [SerializeField] private PreLevelDialoguePresenter _preLevel;
+        [Tooltip("Narrativa de cierre del nivel (mismo presentador que la pre-nivel): se muestra antes de los resultados.")]
+        [SerializeField] private PreLevelDialoguePresenter _postLevel;
         [SerializeField] private SongPreparationScreen _preparation;
         [SerializeField] private OptionsScreen _options;
         [SerializeField] private PauseMenuScreen _pause;
@@ -46,6 +48,10 @@ namespace DiosPunk.Flow
         private int _levelIndex;
         private SongData _song;
         private InputAction _escape;
+
+        // Resultados armados al terminar la canción; se muestran al cerrar la narrativa pos-nivel (o al instante sin ella).
+        private ResultsData _pendingResults;
+        private float _pendingAccuracy;
 
         private LevelData CurrentLevel => _catalog.Levels[_levelIndex];
 
@@ -63,6 +69,7 @@ namespace DiosPunk.Flow
             _escape.Enable();
 
             _preLevel.Finished += OnPreLevelFinished;
+            _postLevel.Finished += OnPostLevelFinished;
 
             _preparation.StartRequested += BeginSong;
             _preparation.BackRequested += ExitToLevelSelect;
@@ -96,6 +103,7 @@ namespace DiosPunk.Flow
             _escape.Disable();
 
             _preLevel.Finished -= OnPreLevelFinished;
+            _postLevel.Finished -= OnPostLevelFinished;
 
             _preparation.StartRequested -= BeginSong;
             _preparation.BackRequested -= ExitToLevelSelect;
@@ -251,10 +259,33 @@ namespace DiosPunk.Flow
             };
 
             _track.StopSong();
-            _results.Display(data);
+            _pendingResults = data;
+            _pendingAccuracy = score.AccuracyPercent;
+
+            // Cierre narrativo del nivel (si tiene líneas) antes de los resultados; si no, directo a resultados como siempre.
+            LevelData level = CurrentLevel;
+            if (level.HasPostLevelDialogue)
+            {
+                _postLevel.BeginDialogue(level.Title, level.PostLevelDialogue);
+                Machine.TryGoTo(GameState.PostLevel);
+                return;
+            }
+            ShowResults();
+        }
+
+        private void OnPostLevelFinished()
+        {
+            if (Machine.Current != GameState.PostLevel) return;
+            StopNarrativeSounds(); // birome / hover: nada de la narrativa sigue sonando sobre los resultados
+            ShowResults();
+        }
+
+        private void ShowResults()
+        {
+            _results.Display(_pendingResults);
 
             // Sonido de resultados: #31 excelente (precisión >= umbral), #32 del muy bueno para abajo.
-            SoundEffectManager.Play(score.AccuracyPercent >= _excellentAccuracy ? SfxId.ResultExcellent : SfxId.ResultGood);
+            SoundEffectManager.Play(_pendingAccuracy >= _excellentAccuracy ? SfxId.ResultExcellent : SfxId.ResultGood);
             Machine.TryGoTo(GameState.ResultsScreen);
         }
 

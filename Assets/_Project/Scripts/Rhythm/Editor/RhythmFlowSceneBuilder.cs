@@ -64,7 +64,8 @@ namespace DiosPunk.Rhythm.Editor
             CreateLevelSongs();                                // 5 canciones (audio placeholder + chart) en Resources/Songs
             DialogueData[] dialogues = CreateStoryDialogues(fx.Portrait);
             CreateEpilogue(fx.Portrait);
-            LevelData[] levels = CreateLevels(dialogues);
+            DialogueData[] postDialogues = CreatePostLevelDialogues(fx.Portrait);
+            LevelData[] levels = CreateLevels(dialogues, postDialogues);
             LevelCatalog catalog = CreateCatalog(levels);
             ValidateLevels(catalog);
 
@@ -152,6 +153,9 @@ namespace DiosPunk.Rhythm.Editor
 
             RectTransform preRoot = CreateScreenRoot(ui, "PreLevelScreen", Dark, a.White);
             var preLevel = BuildPreLevel(preRoot, a.Panel);
+            // Cierre narrativo del nivel (ADR-051): mismo presentador de diálogos que la pre-nivel y el epílogo.
+            RectTransform postRoot = CreateScreenRoot(ui, "PostLevelScreen", Dark, a.White);
+            var postLevel = BuildPreLevel(postRoot, a.Panel);
             RectTransform prepRoot = CreateScreenRoot(ui, "SongPreparationScreen", Dark, a.White);
             var preparation = BuildPreparation(prepRoot, a.Panel);
             RectTransform optionsRoot = CreateScreenRoot(ui, "OptionsScreen", new Color(0.12f, 0.12f, 0.12f, 0.92f), a.White);
@@ -185,13 +189,14 @@ namespace DiosPunk.Rhythm.Editor
             SetRefs(flow, ("_preLevelMusic", preLevelMusic));
             SetRefs(flow, ("_stageApplier", track.GetComponent<StageThemeApplier>()));
 
-            SetRefs(flow, ("_track", controller), ("_session", session), ("_catalog", catalog), ("_preLevel", preLevel),
+            SetRefs(flow, ("_track", controller), ("_session", session), ("_catalog", catalog), ("_preLevel", preLevel), ("_postLevel", postLevel),
                 ("_preparation", preparation), ("_options", options), ("_pause", pause), ("_gameOver", gameOver),
                 ("_results", results), ("_epilogue", epilogue), ("_epilogueData", epilogueData), ("_credits", credits));
 
             var panels = new List<ScreenPanel>
             {
                 MakePanel(preRoot.gameObject, false, GameState.PreLevel),
+                MakePanel(postRoot.gameObject, false, GameState.PostLevel),
                 MakePanel(prepRoot.gameObject, false, GameState.SongPreparation),
                 MakePanel(optionsRoot.gameObject, false, GameState.Options),
                 MakePanel(pauseRoot.gameObject, false, GameState.PauseMenu),
@@ -214,7 +219,7 @@ namespace DiosPunk.Rhythm.Editor
             SetRefs(screenManager, ("_flow", flow));
             SetRefArray(screenManager, "_panels", panels.ToArray());
 
-            foreach (RectTransform r in new[] { preRoot, prepRoot, optionsRoot, pauseRoot, overRoot, resultsRoot, epilogueRoot, creditsRoot })
+            foreach (RectTransform r in new[] { preRoot, postRoot, prepRoot, optionsRoot, pauseRoot, overRoot, resultsRoot, epilogueRoot, creditsRoot })
             {
                 r.gameObject.SetActive(false);
             }

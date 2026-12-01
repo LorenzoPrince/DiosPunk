@@ -13,22 +13,21 @@ MonoBehaviour:
   m_Name: Dialogue_01
   m_EditorClassIdentifier: DiosPunk.Flow::DiosPunk.Flow.DialogueData
   _lines:
-  - speaker: Narrador
-    text: Rosario. Un cuarto chico, una guitarra con las cuerdas justas y muchas
-      ganas de que alguien escuche.
+  - speaker: 
+    text: "Javier camina por la peatonal rosarina con la guitarra en la mano y el
+      coraz\xF3n roto. \xBFC\xF3mo pod\xEDa ser que ella ya no quisiera saber nada,
+      despu\xE9s de todo lo que hab\xEDan vivido?"
     portrait: {fileID: 0}
-  - speaker: Dios Punk
-    text: "Tres acordes alcanzan. Este cuarto suena m\xE1s fuerte que cualquier estadio."
-    portrait: {fileID: 21300000, guid: 8df356341b82c1d488e1058091925b88, type: 3}
-  - speaker: "Mam\xE1"
-    text: "\xBFOtra vez ensayando? Baj\xE1 un poquito el volumen, que los vecinos
-      tambi\xE9n tienen o\xEDdos."
+  - speaker: 
+    text: "La ruptura lo hab\xEDa empujado a canalizar su dolor a trav\xE9s de la
+      m\xFAsica, y \xE9l no era de los que aceptan la tragedia sin m\xE1s. \xBFY
+      si las canciones que le hab\xEDa escrito pod\xEDan llamar su atenci\xF3n?"
     portrait: {fileID: 0}
-  - speaker: Dios Punk
-    text: "Mam\xE1, los vecinos son mi primer p\xFAblico."
-    portrait: {fileID: 21300000, guid: 8df356341b82c1d488e1058091925b88, type: 3}
-  - speaker: Narrador
-    text: "As\xED empez\xF3 todo: con ruido, con humor y sin pedir permiso."
+  - speaker: 
+    text: "Quer\xEDa que ella escuchara cu\xE1nto la amaba. Plata para aparecer en
+      la radio no hab\xEDa, por lo que la calle iba a ser el escenario. Ataviado
+      con un disfraz para ocultar su identidad, Javier inicia su rom\xE1ntica cruzada
+      y el aire se carga de divinidad punk\u2026"
     portrait: {fileID: 0}
   _choicePrompt: 
   _choices: []

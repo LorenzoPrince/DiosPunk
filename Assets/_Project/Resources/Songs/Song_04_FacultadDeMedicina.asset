@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 82f989b09a87d054589867dc3e885e80, type: 3}
   m_Name: Song_04_FacultadDeMedicina
   m_EditorClassIdentifier: DiosPunk.Rhythm::DiosPunk.Rhythm.SongData
-  _title: Facultad de Medicina (placeholder 130 BPM)
+  _title: Solo (placeholder 130 BPM)
   _audioClip: {fileID: 8300000, guid: 1aeb9964fe242c7409836b76cff65e57, type: 3}
   _punkStemClip: {fileID: 8300000, guid: 2a664194a2a94004e8e618406c699528, type: 3}
   _backingTrackClip: {fileID: 0}

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using DiosPunk.Flow;
 using UnityEditor;
 using UnityEngine;
@@ -6,9 +6,9 @@ using UnityEngine;
 namespace DiosPunk.Rhythm.Editor
 {
     /// <summary>
-    /// Contenido de los 5 niveles: LevelData, DialogueData (arco del GDD), SongData con su chart y su audio
-    /// placeholder (metrónomo a distinto BPM), y el epílogo. Los textos son un BORRADOR escrito solo a partir del
-    /// GDD (lugares, personajes y tono); el equipo debe revisarlos contra la historia real antes de publicar.
+    /// Contenido de los 5 niveles: LevelData, DialogueData pre y pos-nivel (guion definitivo de los niveles 1 a 3; 4 y 5
+    /// provisionales, ADR-051), SongData con su chart y su audio placeholder (metrónomo a distinto BPM), y el epílogo
+    /// (texto aún de borrador).
     /// </summary>
     public static partial class RhythmTestSetupBuilder
     {
@@ -33,18 +33,18 @@ namespace DiosPunk.Rhythm.Editor
         private static readonly LevelSpec[] Specs =
         {
             // Nivel 1: ritmo puro (sin debuffs ni Modo Punk), lento y con la primera mitad a media densidad.
-            new LevelSpec { title = "Comienzos", stage = "El cuarto", difficulty = "Facil", songName = "Song_01_Comienzos", bpm = 100f, beats = 56, offbeatEvery = 0, warmupBeats = 28, speed = 0.78f,
+            new LevelSpec { title = "Nivel 1 - Nace el Dios Punk", stage = "El cuarto", difficulty = "Facil", songName = "Song_01_Comienzos", bpm = 100f, beats = 56, offbeatEvery = 0, warmupBeats = 28, speed = 0.78f,
                 debuffs = false, punk = false, firstDebuff = 0f, debuffInterval = 25f, stageTheme = Stage01Name },
             // Nivel 2: primer debuff a los 30 s, Modo Punk como salvavidas, notas más espaciadas (sin contratiempos).
-            new LevelSpec { title = "Sueños Punk Rock", stage = "El garaje", difficulty = "Facil", songName = "Song_02_SuenosPunkRock", bpm = 110f, beats = 64, offbeatEvery = 0, warmupBeats = 32, speed = 0.82f,
+            new LevelSpec { title = "Nivel 2 - El ensayo", stage = "El garaje", difficulty = "Facil", songName = "Song_02_SuenosPunkRock", bpm = 110f, beats = 64, offbeatEvery = 0, warmupBeats = 32, speed = 0.82f,
                 debuffs = true, punk = true, firstDebuff = 30f, debuffInterval = 30f },
             // Niveles 3 a 5: escalada gradual de velocidad, contratiempos y frecuencia de debuffs (28 s, 25 s y 22 s).
             // Nivel 3: pulso principal; los primeros 12 beats a media densidad y un contratiempo aislado cada 8 beats.
-            new LevelSpec { title = "Peatonal Córdoba", stage = "La peatonal", difficulty = "Media", songName = "Song_03_PeatonalCordoba", bpm = 120f, beats = 72, offbeatEvery = 8, warmupBeats = 12, speed = 0.86f,
+            new LevelSpec { title = "Nivel 3 - Sueños Punk Rock", stage = "La peatonal", difficulty = "Media", songName = "Song_03_PeatonalCordoba", bpm = 120f, beats = 72, offbeatEvery = 8, warmupBeats = 12, speed = 0.86f,
                 debuffs = true, punk = true, firstDebuff = 0f, debuffInterval = 28f },
-            new LevelSpec { title = "Facultad de Medicina", stage = "Las escalinatas", difficulty = "Media", songName = "Song_04_FacultadDeMedicina", bpm = 130f, beats = 80, offbeatEvery = 4, warmupBeats = 0, speed = 0.92f,
+            new LevelSpec { title = "Nivel 4 - Solo", stage = "Las escalinatas", difficulty = "Media", songName = "Song_04_FacultadDeMedicina", bpm = 130f, beats = 80, offbeatEvery = 4, warmupBeats = 0, speed = 0.92f,
                 debuffs = true, punk = true, firstDebuff = 0f, debuffInterval = 25f },
-            new LevelSpec { title = "Lucha Interior", stage = "El escenario final", difficulty = "Dificil", songName = "Song_05_LuchaInterior", bpm = 140f, beats = 96, offbeatEvery = 3, warmupBeats = 0, speed = 0.98f,
+            new LevelSpec { title = "Nivel 5 - Escapar", stage = "El escenario final", difficulty = "Dificil", songName = "Song_05_LuchaInterior", bpm = 140f, beats = 96, offbeatEvery = 3, warmupBeats = 0, speed = 0.98f,
                 debuffs = true, punk = true, firstDebuff = 0f, debuffInterval = 22f }
         };
 
@@ -100,7 +100,10 @@ namespace DiosPunk.Rhythm.Editor
                 }
 
                 var so = new SerializedObject(song);
-                so.FindProperty("_title").stringValue = spec.title + " (placeholder " + spec.bpm.ToString("0") + " BPM)";
+                // El título del nivel ya trae el número ("Nivel 2 - El ensayo"): el de la canción usa solo el nombre del acto.
+                int dash = spec.title.IndexOf(" - ", System.StringComparison.Ordinal);
+                string actName = dash >= 0 ? spec.title.Substring(dash + 3) : spec.title;
+                so.FindProperty("_title").stringValue = actName + " (placeholder " + spec.bpm.ToString("0") + " BPM)";
                 so.FindProperty("_audioClip").objectReferenceValue = clip;
                 so.FindProperty("_punkStemClip").objectReferenceValue = punkStem;
                 so.FindProperty("_leadInSeconds").floatValue = 2f;
@@ -155,7 +158,7 @@ namespace DiosPunk.Rhythm.Editor
 
         // ---------------- Niveles ----------------
 
-        private static LevelData[] CreateLevels(DialogueData[] dialogues)
+        private static LevelData[] CreateLevels(DialogueData[] dialogues, DialogueData[] postDialogues)
         {
             var levels = new LevelData[Specs.Length];
             for (int i = 0; i < levels.Length; i++)
@@ -174,6 +177,7 @@ namespace DiosPunk.Rhythm.Editor
                 so.FindProperty("_difficulty").stringValue = Specs[i].difficulty;
                 so.FindProperty("_songResource").stringValue = Specs[i].songName;
                 so.FindProperty("_dialogue").objectReferenceValue = dialogues[i];
+                so.FindProperty("_postLevelDialogue").objectReferenceValue = postDialogues[i];
                 so.FindProperty("_noteSpeedMultiplier").floatValue = Specs[i].speed;
                 so.FindProperty("_enableDebuffs").boolValue = Specs[i].debuffs;
                 so.FindProperty("_enablePunkMode").boolValue = Specs[i].punk;
@@ -229,75 +233,78 @@ namespace DiosPunk.Rhythm.Editor
             public Line(string speaker, string text, bool portrait = false) { this.speaker = speaker; this.text = text; this.portrait = portrait; }
         }
 
+        // ---------------- Guion definitivo (ADR-051) ----------------
+        // Textos del guion final, uno por línea de diálogo, SIN hablante, SIN retrato y SIN respuestas: son párrafos de
+        // narración tal como llegaron. Los niveles 4 y 5 llevan texto provisional hasta recibir los diálogos finales.
+        // Importante: estos assets se regeneran con el menú de escenas; el contenido vive en este archivo.
+
+        private static Line[] Narr(params string[] paragraphs)
+        {
+            var lines = new Line[paragraphs.Length];
+            for (int i = 0; i < paragraphs.Length; i++) lines[i] = new Line(string.Empty, paragraphs[i]);
+            return lines;
+        }
+
         private static DialogueData[] CreateStoryDialogues(Sprite portrait)
         {
             Directory.CreateDirectory(DialogueDir);
             var dialogues = new DialogueData[5];
 
-            dialogues[0] = WriteDialogue("Dialogue_01", portrait, null, null, new[]
-            {
-                new Line("Narrador", "Rosario. Un cuarto chico, una guitarra con las cuerdas justas y muchas ganas de que alguien escuche."),
-                new Line("Dios Punk", "Tres acordes alcanzan. Este cuarto suena más fuerte que cualquier estadio.", true),
-                new Line("Mamá", "¿Otra vez ensayando? Bajá un poquito el volumen, que los vecinos también tienen oídos."),
-                new Line("Dios Punk", "Mamá, los vecinos son mi primer público.", true),
-                new Line("Narrador", "Así empezó todo: con ruido, con humor y sin pedir permiso.")
-            });
+            // NIVEL 1 — NACE EL DIOS PUNK
+            dialogues[0] = WriteDialogue("Dialogue_01", portrait, null, null, Narr(
+                "Javier camina por la peatonal rosarina con la guitarra en la mano y el corazón roto. ¿Cómo podía ser que ella ya no quisiera saber nada, después de todo lo que habían vivido?",
+                "La ruptura lo había empujado a canalizar su dolor a través de la música, y él no era de los que aceptan la tragedia sin más. ¿Y si las canciones que le había escrito podían llamar su atención?",
+                "Quería que ella escuchara cuánto la amaba. Plata para aparecer en la radio no había, por lo que la calle iba a ser el escenario. Ataviado con un disfraz para ocultar su identidad, Javier inicia su romántica cruzada y el aire se carga de divinidad punk…"));
 
-            dialogues[1] = WriteDialogue("Dialogue_02", portrait, "¿Cómo encarás el primer recital?", new[]
-            {
-                new DialogueChoice { label = "Con calma", variable = ChoiceVariable.Difficulty, value = -1 },
-                new DialogueChoice { label = "Como siempre", variable = ChoiceVariable.Difficulty, value = 0 },
-                new DialogueChoice { label = "A todo volumen", variable = ChoiceVariable.Difficulty, value = 1 }
-            }, new[]
-            {
-                new Line("Narrador", "Un garaje, amplificadores prestados y una banda con nombre de sueño: Sueños Punk Rock."),
-                new Line("Compañero de banda", "Si no sale prolijo, que salga fuerte."),
-                new Line("Dios Punk", "Prolijo es para los discos. Nosotros somos de vivo.", true),
-                new Line("Amigo", "Hay un bar que nos da la fecha del sábado. ¿Nos animamos?"),
-                new Line("Dios Punk", "Claro. Total, lo peor que puede pasar es que suene a punk.", true)
-            });
+            // NIVEL 2 — EL ENSAYO
+            dialogues[1] = WriteDialogue("Dialogue_02", portrait, null, null, Narr(
+                "El Dios Punk profesaba un amor profundo por la música, y necesitaba ser escuchado. No faltaban los amigos que compartían el sentimiento, y pronto se armó una banda que bautizó como Sueños Punk Rock.",
+                "La formación está acuartelada en su pieza. Las paredes, todas escritas y cubiertas de pósters de bandas. Los muebles, agujereados por estrellitas ninja. Intentan ensayar mientras la mamá de Javier los asedia para que paren de hacer ruido.",
+                "Lo que ella no entiende es que el punk es así…"));
 
-            dialogues[2] = WriteDialogue("Dialogue_03", portrait, "¿Dónde te parás hoy?", new[]
-            {
-                new DialogueChoice { label = "En la esquina de siempre", variable = ChoiceVariable.ScenarioVariant, value = 0 },
-                new DialogueChoice { label = "Frente a la vidriera", variable = ChoiceVariable.ScenarioVariant, value = 1 }
-            }, new[]
-            {
-                new Line("Narrador", "La peatonal Córdoba al mediodía: pasos apurados, vidrieras y un tipo con una guitarra."),
-                new Line("Transeúnte", "¿Eso es música o se te cayó la púa al piso?"),
-                new Line("Dios Punk", "Es lo que tengo y lo toco igual.", true),
-                new Line("Otro transeúnte", "Che, al menos tiene actitud..."),
-                new Line("Narrador", "Algunos pasan de largo. Otros se frenan a escuchar. Alcanza con que uno se frene.")
-            });
+            // NIVEL 3 — SUEÑOS PUNK ROCK
+            dialogues[2] = WriteDialogue("Dialogue_03", portrait, null, null, Narr(
+                "La banda estaba en la cresta de la ola. Sueños Punk Rock sonaba seguido en el under, y el Dios Punk y su disfraz ya eran ampliamente reconocidos. Tenía tanto miedo de que alguien le robase el nombre del grupo que había viajado a Buenos Aires para patentarlo.",
+                "Aunque no todo era color de rosa. Para los más puristas del ambiente, llamarse a sí mismo “Dios Punk” era una ofensa al género. Le arrojaban latas y botellas al escenario.",
+                "Pero esa noche era distinta. Mientras el Dios Punk estaba ocupado preparando su disfraz, el resto de la banda se percató de un hombre trajeado que había ido específicamente a ver a Sueños Punk Rock. Los compañeros de Javier se frotaron las manos: “¡un productor!”. Tenían que darlo todo esa noche, aunque fuera bajo una tempestad de latitas…"));
 
-            dialogues[3] = WriteDialogue("Dialogue_04", portrait, "¿Qué le respondés al purista?", new[]
-            {
-                new DialogueChoice { label = "Con humor", variable = ChoiceVariable.Difficulty, value = -1 },
-                new DialogueChoice { label = "Con una canción", variable = ChoiceVariable.Difficulty, value = 0 },
-                new DialogueChoice { label = "Más fuerte todavía", variable = ChoiceVariable.Difficulty, value = 1 }
-            }, new[]
-            {
-                new Line("Narrador", "Las escalinatas de la Facultad de Medicina: buen eco, cero permisos y público con apuntes bajo el brazo."),
-                new Line("Purista", "Eso no es punk de verdad. Falta mugre y sobra entusiasmo."),
-                new Line("Dios Punk", "El punk es hacerlo vos mismo. Hasta el cartel lo pinté yo.", true),
-                new Line("Amigo", "Los volantes quedaron fotocopiados torcidos."),
-                new Line("Dios Punk", "Mejor. Así se nota que están hechos a mano.", true),
-                new Line("Narrador", "Sin sellos, sin productores, sin permiso: autogestión pura.")
-            });
+            // NIVEL 4 — SOLO (texto provisional hasta recibir los diálogos finales)
+            dialogues[3] = WriteDialogue("Dialogue_04", portrait, null, null, Narr(
+                "Ya sin la banda, el Dios Punk vuelve a la peatonal rosarina, donde los comerciantes intentan que deje de tocar."));
 
-            dialogues[4] = WriteDialogue("Dialogue_05", portrait, "¿Cómo encarás esta canción?", new[]
-            {
-                new DialogueChoice { label = "Paso a paso", variable = ChoiceVariable.Difficulty, value = -1 },
-                new DialogueChoice { label = "Con todo", variable = ChoiceVariable.Difficulty, value = 0 },
-                new DialogueChoice { label = "Sin red", variable = ChoiceVariable.Difficulty, value = 1 }
-            }, new[]
-            {
-                new Line("Narrador", "No todo el ruido viene de afuera. A veces el más difícil está adentro."),
-                new Line("Dios Punk", "Hay días en que cuesta hasta levantar la guitarra.", true),
-                new Line("Amigo", "Pero igual la levantás."),
-                new Line("Dios Punk", "Porque si me quedo callado, gana el silencio. Así que... a tocar.", true),
-                new Line("Narrador", "Esta es la canción más larga. Y también la más tuya.")
-            });
+            // NIVEL 5 — ESCAPAR (texto provisional hasta recibir los diálogos finales)
+            dialogues[4] = WriteDialogue("Dialogue_05", portrait, null, null, Narr(
+                "Un mundo psicodélico dentro de sus propios fanzines. La mamá, los puristas del punk y los comerciantes convergen en el desenlace final."));
+
+            return dialogues;
+        }
+
+        /// <summary>
+        /// Narrativa pos-nivel (se muestra al completar la canción, antes de los resultados). Los niveles 4 y 5 quedan con el
+        /// asset creado pero SIN líneas: el flujo los salta y pasa directo a resultados hasta que lleguen los textos finales.
+        /// </summary>
+        private static DialogueData[] CreatePostLevelDialogues(Sprite portrait)
+        {
+            var dialogues = new DialogueData[5];
+
+            dialogues[0] = WriteDialogue("Dialogue_01_Post", portrait, null, null, Narr(
+                "Y fue así como, protegido por la capucha de su disfraz, se dedicó a cantar sobre su profundo amor con más emoción que acordes aprendidos.",
+                "Finalmente, llegó a sus oídos que su exnovia se había enterado, y dijo que le había dado asco. Javier no podía estar más contento, ¡se había enterado!",
+                "La calle presenciaba el nacimiento del Dios Punk."));
+
+            dialogues[1] = WriteDialogue("Dialogue_02_Post", portrait, null, null, Narr(
+                "Los instrumentos se sincronizan triunfalmente en una melodía con más ruido que armonía. Sueños Punk Rock no comienza con un cover como muchas otras bandas, sino con las canciones escritas por su Dios.",
+                "La mamá de dicho Dios irrumpe en la habitación aprovechando la pausa que trajo el final de la canción. Los había llamado hace rato para tomar la merienda.",
+                "Uno de los integrantes de la banda sonríe para sus adentros al ver la sombría figura encapuchada de su compañero mojando vainillas en chocolatada."));
+
+            dialogues[2] = WriteDialogue("Dialogue_03_Post", portrait, null, null, Narr(
+                "La banda tocó con la misma energía de siempre. El Dios Punk gritó y bailó triunfante al ritmo de guitarras estruendosas. ¿Pero qué había sido del hombre trajeado?",
+                "Un par de chicos lo siguió tras finalizar el recital. El hombre caminó y caminó por cuadras y cuadras en la noche rosarina. Cuando estaba claro que no iban a conseguir respuestas, se cansaron y decidieron abandonar la investigación. Al día siguiente, le preguntaron a Dios Punk si conocía al misterioso individuo.",
+                "“¡Ah sí! Ese es un croto que vive cerca de mi casa y lo invité.”"));
+
+            // Niveles 4 y 5: sin líneas todavía.
+            dialogues[3] = WriteDialogue("Dialogue_04_Post", portrait, null, null, new Line[0]);
+            dialogues[4] = WriteDialogue("Dialogue_05_Post", portrait, null, null, new Line[0]);
 
             return dialogues;
         }

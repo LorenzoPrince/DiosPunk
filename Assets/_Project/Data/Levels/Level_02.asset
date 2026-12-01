@@ -12,11 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 980281463d061204eb1b726b274b760c, type: 3}
   m_Name: Level_02
   m_EditorClassIdentifier: DiosPunk.Flow::DiosPunk.Flow.LevelData
-  _title: "Sue\xF1os Punk Rock"
+  _title: Nivel 2 - El ensayo
   _stage: El garaje
   _difficulty: Facil
   _songResource: Song_02_SuenosPunkRock
   _dialogue: {fileID: 11400000, guid: 819c2df552347224fa87a788266eec61, type: 2}
+  _postLevelDialogue: {fileID: 11400000, guid: 39188a8dfb3520c48b253fd8b174d162, type: 2}
   _noteSpeedMultiplier: 0.82
   _enableDebuffs: 1
   _enablePunkMode: 1

@@ -5,7 +5,7 @@ namespace DiosPunk.Flow
 {
     /// <summary>
     /// Estados de navegación. MainMenu, LevelSelect, Options y Credits viven en la escena MainMenu;
-    /// PreLevel, SongPreparation, Gameplay, PauseMenu, GameOver y ResultsScreen en la escena Gameplay
+    /// PreLevel, SongPreparation, Gameplay, PauseMenu, GameOver, PostLevel y ResultsScreen en la escena Gameplay
     /// (Options también aparece en Gameplay, abierta desde la pausa).
     /// </summary>
     public enum GameState
@@ -21,7 +21,9 @@ namespace DiosPunk.Flow
         ResultsScreen = 8,
         Credits = 9,
         Calibration = 10,
-        Epilogue = 11
+        Epilogue = 11,
+        /// <summary>Escena narrativa de cierre del nivel: se muestra al completar la canción, antes de los resultados.</summary>
+        PostLevel = 12
     }
 
     /// <summary>
@@ -67,7 +69,11 @@ namespace DiosPunk.Flow
                 case GameState.SongPreparation:
                     return to == GameState.Gameplay;
                 case GameState.Gameplay:
-                    return to == GameState.PauseMenu || to == GameState.GameOver || to == GameState.ResultsScreen;
+                    // PostLevel: el nivel tiene narrativa de cierre; ResultsScreen directo si no la tiene.
+                    return to == GameState.PauseMenu || to == GameState.GameOver || to == GameState.PostLevel
+                        || to == GameState.ResultsScreen;
+                case GameState.PostLevel:
+                    return to == GameState.ResultsScreen;
                 case GameState.PauseMenu:
                     return to == GameState.Gameplay || to == GameState.Options;
                 case GameState.GameOver:

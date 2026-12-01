@@ -13,30 +13,19 @@ MonoBehaviour:
   m_Name: Dialogue_02
   m_EditorClassIdentifier: DiosPunk.Flow::DiosPunk.Flow.DialogueData
   _lines:
-  - speaker: Narrador
-    text: "Un garaje, amplificadores prestados y una banda con nombre de sue\xF1o:
-      Sue\xF1os Punk Rock."
+  - speaker: 
+    text: "El Dios Punk profesaba un amor profundo por la m\xFAsica, y necesitaba
+      ser escuchado. No faltaban los amigos que compart\xEDan el sentimiento, y pronto
+      se arm\xF3 una banda que bautiz\xF3 como Sue\xF1os Punk Rock."
     portrait: {fileID: 0}
-  - speaker: "Compa\xF1ero de banda"
-    text: Si no sale prolijo, que salga fuerte.
+  - speaker: 
+    text: "La formaci\xF3n est\xE1 acuartelada en su pieza. Las paredes, todas escritas
+      y cubiertas de p\xF3sters de bandas. Los muebles, agujereados por estrellitas
+      ninja. Intentan ensayar mientras la mam\xE1 de Javier los asedia para que paren
+      de hacer ruido."
     portrait: {fileID: 0}
-  - speaker: Dios Punk
-    text: Prolijo es para los discos. Nosotros somos de vivo.
-    portrait: {fileID: 21300000, guid: 8df356341b82c1d488e1058091925b88, type: 3}
-  - speaker: Amigo
-    text: "Hay un bar que nos da la fecha del s\xE1bado. \xBFNos animamos?"
+  - speaker: 
+    text: "Lo que ella no entiende es que el punk es as\xED\u2026"
     portrait: {fileID: 0}
-  - speaker: Dios Punk
-    text: Claro. Total, lo peor que puede pasar es que suene a punk.
-    portrait: {fileID: 21300000, guid: 8df356341b82c1d488e1058091925b88, type: 3}
-  _choicePrompt: "\xBFC\xF3mo encar\xE1s el primer recital?"
-  _choices:
-  - label: Con calma
-    variable: 1
-    value: -1
-  - label: Como siempre
-    variable: 1
-    value: 0
-  - label: A todo volumen
-    variable: 1
-    value: 1
+  _choicePrompt: 
+  _choices: []

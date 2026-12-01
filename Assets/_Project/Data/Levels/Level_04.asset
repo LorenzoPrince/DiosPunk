@@ -12,11 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 980281463d061204eb1b726b274b760c, type: 3}
   m_Name: Level_04
   m_EditorClassIdentifier: DiosPunk.Flow::DiosPunk.Flow.LevelData
-  _title: Facultad de Medicina
+  _title: Nivel 4 - Solo
   _stage: Las escalinatas
   _difficulty: Media
   _songResource: Song_04_FacultadDeMedicina
   _dialogue: {fileID: 11400000, guid: 78e381edeb9d94a46a27094a6a8e1b50, type: 2}
+  _postLevelDialogue: {fileID: 11400000, guid: f8833b9140213c241b93205f99195657, type: 2}
   _noteSpeedMultiplier: 0.92
   _enableDebuffs: 1
   _enablePunkMode: 1

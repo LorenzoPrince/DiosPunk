@@ -13,28 +13,23 @@ MonoBehaviour:
   m_Name: Dialogue_03
   m_EditorClassIdentifier: DiosPunk.Flow::DiosPunk.Flow.DialogueData
   _lines:
-  - speaker: Narrador
-    text: "La peatonal C\xF3rdoba al mediod\xEDa: pasos apurados, vidrieras y un
-      tipo con una guitarra."
+  - speaker: 
+    text: "La banda estaba en la cresta de la ola. Sue\xF1os Punk Rock sonaba seguido
+      en el under, y el Dios Punk y su disfraz ya eran ampliamente reconocidos. Ten\xEDa
+      tanto miedo de que alguien le robase el nombre del grupo que hab\xEDa viajado
+      a Buenos Aires para patentarlo."
     portrait: {fileID: 0}
-  - speaker: "Transe\xFAnte"
-    text: "\xBFEso es m\xFAsica o se te cay\xF3 la p\xFAa al piso?"
+  - speaker: 
+    text: "Aunque no todo era color de rosa. Para los m\xE1s puristas del ambiente,
+      llamarse a s\xED mismo \u201CDios Punk\u201D era una ofensa al g\xE9nero. Le
+      arrojaban latas y botellas al escenario."
     portrait: {fileID: 0}
-  - speaker: Dios Punk
-    text: Es lo que tengo y lo toco igual.
-    portrait: {fileID: 21300000, guid: 8df356341b82c1d488e1058091925b88, type: 3}
-  - speaker: "Otro transe\xFAnte"
-    text: Che, al menos tiene actitud...
+  - speaker: 
+    text: "Pero esa noche era distinta. Mientras el Dios Punk estaba ocupado preparando
+      su disfraz, el resto de la banda se percat\xF3 de un hombre trajeado que hab\xEDa
+      ido espec\xEDficamente a ver a Sue\xF1os Punk Rock. Los compa\xF1eros de Javier
+      se frotaron las manos: \u201C\xA1un productor!\u201D. Ten\xEDan que darlo todo
+      esa noche, aunque fuera bajo una tempestad de latitas\u2026"
     portrait: {fileID: 0}
-  - speaker: Narrador
-    text: Algunos pasan de largo. Otros se frenan a escuchar. Alcanza con que uno
-      se frene.
-    portrait: {fileID: 0}
-  _choicePrompt: "\xBFD\xF3nde te par\xE1s hoy?"
-  _choices:
-  - label: En la esquina de siempre
-    variable: 2
-    value: 0
-  - label: Frente a la vidriera
-    variable: 2
-    value: 1
+  _choicePrompt: 
+  _choices: []

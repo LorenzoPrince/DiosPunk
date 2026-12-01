@@ -18,7 +18,11 @@ namespace DiosPunk.Flow
         [SerializeField] private string _difficulty = "Facil";
         [Tooltip("Nombre del SongData dentro de Assets/.../Resources/Songs/.")]
         [SerializeField] private string _songResource;
+        [Tooltip("Narrativa previa a la canción (preLevelDialogue).")]
         [SerializeField] private DialogueData _dialogue;
+        [Tooltip("Narrativa de cierre (postLevelDialogue), opcional: se muestra al completar la canción con vida > 0, antes de los " +
+                 "resultados. Sin líneas (o sin asignar) se pasa directo a los resultados.")]
+        [SerializeField] private DialogueData _postLevelDialogue;
 
         [Tooltip("Velocidad de caída de las notas de este nivel (1 = base). Permite una curva de dificultad suave.")]
         [SerializeField, Range(0.5f, 1.5f)] private float _noteSpeedMultiplier = 1f;
@@ -58,6 +62,11 @@ namespace DiosPunk.Flow
         public string Difficulty => _difficulty;
         public string SongResource => _songResource;
         public DialogueData Dialogue => _dialogue;
+        /// <summary>Narrativa previa a la canción (el campo serializado sigue llamándose _dialogue).</summary>
+        public DialogueData PreLevelDialogue => _dialogue;
+        public DialogueData PostLevelDialogue => _postLevelDialogue;
+        /// <summary>true si hay una narrativa pos-nivel asignada y con al menos una línea.</summary>
+        public bool HasPostLevelDialogue => _postLevelDialogue != null && _postLevelDialogue.Lines.Length > 0;
 
         public SongData LoadSong()
         {

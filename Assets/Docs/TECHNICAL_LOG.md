@@ -514,7 +514,49 @@ Una entrada por decisión; nunca se borran (si cambian: `Superseded by ADR-XXX`)
   - Agregar holds a un chart real cuando el área de música los marque.
   - Con un chart de holds, el HUD de precisión y los resultados cuentan cada cierre como un juicio más (`TotalJudgements`).
 
-<!-- Añadir ADR-051+ debajo -->
+### ADR-051 — Narrativa pos-nivel (estado `PostLevel`) y guion definitivo de los niveles 1 a 3
+- **Estado:** Aceptada (compilado y regenerado sin errores; textos, enlaces y cableado verificados por script; transiciones de la máquina de estados probadas; **recorrido completo del flujo sin jugar**) · **Fecha:** 2026-12-01 · Modifica ADR-019, ADR-011/012 (flujo) y ADR-022 (contenido de los niveles).
+- **1. Estado `PostLevel` (`DiosPunk.Flow`):**
+  - **`LevelData`:** nuevo `_postLevelDialogue` (opcional). `Dialogue` / `PreLevelDialogue` es la narrativa previa (el campo `_dialogue` no cambia de nombre: no se pierden referencias) y `PostLevelDialogue` la de cierre. `HasPostLevelDialogue` es true solo si está asignada **y** tiene al menos una línea.
+  - **`GameStateMachine`:** `GameState.PostLevel` (12). Transiciones: `Gameplay → PostLevel`, `PostLevel → ResultsScreen` (única salida). `Gameplay → ResultsScreen` se mantiene para los niveles sin cierre.
+  - **`GameplayFlowController`:**
+    - `OnSongFinished` conserva el cálculo y guardado de resultados, y detiene la canción; los resultados se guardan en `_pendingResults` junto con la precisión.
+    - Con cierre narrativo: `_postLevel.BeginDialogue(...)` y estado `PostLevel`.
+    - Sin cierre: `ShowResults()` directo, como antes.
+    - Al cerrar el diálogo (`Finished`: Continuar o Saltar): se cortan birome y hover, se muestran los resultados y suena #31/#32.
+  - **Condición:** solo se llega con canción completada y vida > 0; el Game Over nunca pasa por `PostLevel` (`GameOver → PostLevel` no está permitido).
+  - **Presentador:** la escena Gameplay suma `PostLevelScreen`, una tercera instancia de `PreLevelDialoguePresenter` (como el epílogo). Hereda el mecanografiado, la birome, el cambio de hoja y los botones Siguiente / Saltar. Su `ScreenPanel` solo se ve en `PostLevel`. Mundo de juego y HUD quedan ocultos (no están en `gameplayStates`).
+  - **Pausa:** Escape durante `PostLevel` no hace nada. La salida es por Continuar o Saltar.
+  - **Retry:** reintentar desde Resultados vuelve a la narrativa pre-nivel, como antes. No se vuelve a mostrar el cierre.
+- **2. Guion definitivo (`RhythmLevelContentBuilder.CreateStoryDialogues` / `CreatePostLevelDialogues`):**
+  - Texto copiado tal cual (redacción, signos, comillas tipográficas y puntos suspensivos).
+  - Un párrafo por línea de diálogo, sin hablante, sin retrato y sin respuestas.
+  - No se agregó ningún diálogo.
+  - Verificado leyendo los assets generados: coinciden con lo entregado.
+
+| Nivel | Título (`LevelData`) | Pre-nivel | Pos-nivel |
+|---|---|---|---|
+| 1 | Nivel 1 - Nace el Dios Punk | 3 líneas | 3 líneas |
+| 2 | Nivel 2 - El ensayo | 3 líneas | 3 líneas |
+| 3 | Nivel 3 - Sueños Punk Rock | 3 líneas | 3 líneas |
+| 4 | Nivel 4 - Solo | 1 línea (provisional) | sin líneas |
+| 5 | Nivel 5 - Escapar | 1 línea (provisional) | sin líneas |
+
+  - Assets en `Data/Dialogues`: `Dialogue_01..05` (pre) y `Dialogue_01..05_Post`. Los de pos-nivel de los niveles 4 y 5 existen con 0 líneas, así que el flujo los salta.
+  - Se eliminaron las respuestas placeholder de todos los diálogos: las decisiones de dificultad y variante de escenario ya no existen en el guion. La dificultad por decisión queda en 0, y la preparación muestra "Dificultad" solo con el valor de cada nivel.
+  - **Atención:** estos assets se regeneran con `DiosPunk/Scenes/Build MainMenu + Gameplay`; el contenido vive en el builder. Editar un `DialogueData` a mano se pierde al regenerar hasta que se saque el texto del builder.
+- **Títulos y UI:**
+  - El título del nivel trae el número, así que `LevelSelectScreen` ya no antepone "NIVEL N" a los desbloqueados: muestra el título en dos líneas ("Nivel 1 / Nace el Dios Punk"). Bloqueado sigue como "NIVEL N / Bloqueado".
+  - El título de las canciones placeholder usa solo el nombre del acto, para que la preparación no repita "Nivel N - ... - Nivel N - ...".
+- **Sin allocations nuevas:** todo corre por eventos. El `Replace` del selector ocurre al refrescar la pantalla, nunca por frame.
+- **A confirmar / pendiente:**
+  - El campo `Escenario` de la preparación sigue con los textos viejos (nivel 1 "El cuarto", 2 "El garaje", 3 "La peatonal", 4 "Las escalinatas", 5 "El escenario final") y contradice el guion nuevo. No se tocó porque es una decisión de diseño.
+  - Sin hablantes: los textos se muestran como narración, incluida la cita final del nivel 3. Si se quiere un hablante o un retrato en alguna línea, hay que indicarlo.
+  - La narrativa de los niveles 4 y 5 es provisional.
+  - El epílogo sigue con el texto borrador anterior.
+  - Probar jugando: Nivel 1 hasta el final con birome y Siguiente / Saltar, y comprobar que en los niveles 4 y 5 se pasa directo a Resultados.
+
+<!-- Añadir ADR-052+ debajo -->
 
 ---
 
@@ -598,6 +640,7 @@ Formato: `YYYY-MM-DD · [módulo] · descripción · archivos`
 - 2026-11-04 · [Rhythm/Editor] · Herramienta `DiosPunk/Rhythm/Build Test Setup` (`Assets/_Project/Scripts/Rhythm/Editor/`, asmdef `DiosPunk.Rhythm.Editor`): genera sprites placeholder (`Art/Placeholders`), WAV de metrónomo 120 BPM (`Audio/Placeholders`, PCM mono), `Prefabs/Note.prefab`, `Data/Songs/TestSong_120BPM.asset` (64 notas, 1 por beat) y arma la escena (RhythmTrack, HitBar y=-3.5, cámara ortográfica 5, DebugCanvas + RhythmDebugHUD). Idempotente. Scripts M01/M02 compilan sin errores; en Play Mode inició sin errores, el feel de timing aún no se probó con teclado.
 - 2026-11-04 · [Rhythm/Debug] · Sistema de Debug & Testing: `RhythmHitFeedback` (pads por carril Verde/Amarillo/Rojo), gizmos de ventanas Perfect/Good/Early Miss en `RhythmTrackController`, `RhythmDebugAutoPlayer` (bot: AlwaysPerfect/AlwaysGood/SimulateMisses/HumanRandom gaussiano con semilla), `RhythmDebugTools` (F1 autoplay, F2 reiniciar, F3 pausa, F4 modo bot, +/- latencia ±5 ms; resumen en consola al terminar/pausar; monitor de GC con ProfilerRecorder), `RhythmStats` (media y desvío estándar por Welford). `SongClock` gana `Pause/Resume` y `SongTimeToInputRealtime` (inversa exacta). El builder del escenario agrega todo. Compila sin errores; la prueba end-to-end en Play Mode no se pudo ejecutar con el editor sin foco.
 - 2026-11-04 · [Rhythm] · Validación manual en Play Mode por el equipo: M01/M02 + sistema de debug funcionan según lo esperado (reportado por el usuario; sin cifras de GC/latencia registradas aún).
+- 2026-12-01 · [Flow/Narrativa] · Bloque 3 (ADR-051): estado `PostLevel` (`GameState`, `GameStateMachine`, `GameplayFlowController` con `_postLevel` y resultados pendientes), `LevelData.PostLevelDialogue` / `HasPostLevelDialogue`, pantalla `PostLevelScreen` (otra instancia de `PreLevelDialoguePresenter`), guion definitivo de los niveles 1 a 3 (pre y pos) con 4 y 5 provisionales, títulos "Nivel N - ...", sin respuestas placeholder, selector de niveles sin "NIVEL N" duplicado. Compilado y regenerado.
 - 2026-11-30 · [Rhythm/Arte] · Bloque 2 (ADR-050): pista del Nivel 1 22 % más chica (`artScale` 0,936, `spawnY` 1,60, `noteSpeed` 4,30), proyección perspectiva cónica en `RhythmTrackController.Project` (`StageTheme.DepthRatio`, `_perspectiveStrength`), notas alargadas (`NoteData.durationSeconds`, `durationBeats`/`duration` en el importador, `LaneReleased` en el input, `_holding` y cierre Perfect/Miss en el controlador, cola trapezoidal en `NoteView`). Compilado y regenerado. Cierre 2026-12-01: `_perspectiveStrength` 0,75, 3 holds de prueba en el Nivel 2 (`RhythmLevelContentBuilder.AddTestHolds`) y juicio del hold verificado con reloj simulado (8 casos OK).
 - 2026-11-30 · [Arte/UI] · Bloque 1 (ADR-049): en el menú principal la ilustración pasa por encima del banner del logo (`SetSiblingIndex` en `BuildMainMenuWithArt`); pista del Nivel 1 un 13 % más compacta (`Stage01Compact = 0,87` en `CreateStage01`: `artScale` 1,20, `spawnY` 3,04, `noteSpeed` 5,51) y rótulos de teclas con tamaño proporcional (`StageThemeApplier`). Compilado y regenerado.
 - 2026-11-27 · [UI/Fix] · Bloqueo de entrada de pantallas tapadas (ADR-046): `ScreenPanel._inputGroup` (CanvasGroup por pantalla), `UiInputGuard` en `UiSfxTrigger` y `SelectionMarkerTarget`, `ScreenManager.EnsureValidSelection`, `SelectionMarker.SelectDefaultIfNone`. Compilado y regenerado.
@@ -648,7 +691,7 @@ Formato: `YYYY-MM-DD · [módulo] · descripción · archivos`
 | Q-L | Diagrama de Figma del userflow no disponible: el flujo se implementó según el texto del GDD. Pendiente validar ramas no descritas, la calibración de latencia + tutorial de primera partida y el epílogo/créditos | Abierta |
 | Q-M | Botón "Jugar" va directo al selector (sin "partida nueva"/calibración/tutorial) y "Salir" de la pausa vuelve al selector; ajustes de Opciones sin persistir y `ReduceVisualEffects` aún sin efecto | Abierta |
 | Q-P | Las canciones de los 5 niveles son metrónomos placeholder con charts generados; faltan las canciones definitivas (re-grabadas, GDD) y sus charts autorados, además de la alteración del chart por debuff (Q-A) | Abierta |
-| Q-O | El guion real de las 5 escenas narrativas (hablantes, textos, retratos y decisiones con sus consecuencias) sigue pendiente; hoy hay texto placeholder. Las decisiones solo cambian velocidad (dificultad) y la etiqueta de variante de escenario; falta arte por variante | Abierta |
+| Q-O | El guion real de las 5 escenas narrativas (hablantes, textos, retratos y decisiones con sus consecuencias) sigue pendiente; hoy hay texto placeholder. Las decisiones solo cambian velocidad (dificultad) y la etiqueta de variante de escenario; falta arte por variante | **Parcial (ADR-051):** guion definitivo pre y pos de los niveles 1 a 3 cargado; 4 y 5 provisionales (solo pre); epílogo en borrador; sin hablantes, retratos ni decisiones |
 | Q-N | La preparación de canción (título, escenario, dificultad, Comenzar) quedó en la escena Gameplay, junto a la narrativa pre-nivel. Sin pantalla de carga visual ni fundido entre escenas (solo `SceneLoader.ProgressChanged`). Las canciones definitivas deberán vivir en `Resources/Songs` (o migrar a Addressables) | Abierta |
 
 ---
