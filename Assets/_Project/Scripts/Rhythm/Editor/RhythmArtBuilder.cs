@@ -99,6 +99,9 @@ namespace DiosPunk.Rhythm.Editor
         private static readonly float[] s_laneC = { 443.71f, 471.79f, 510.94f, 534.85f };
         private static readonly float[] s_laneS = { -0.4762f, -0.1369f, 0.1999f, 0.5855f };
 
+        // Pista del Nivel 1 un 13 % más compacta (ADR-049) para que respire el fondo y el HUD superior.
+        private const float Stage01Compact = 0.87f;
+
         private static StageTheme CreateStage01()
         {
             Sprite background = Art("PrimerNivel_Peatonal/Background.png");
@@ -114,9 +117,11 @@ namespace DiosPunk.Rhythm.Editor
                 AssetDatabase.CreateAsset(theme, path);
             }
 
-            // Geometría: 1 px del dibujo = 0,0138 u (artScale 1,38 con PPU 100). Los receptáculos están en y = 590 px y
-            // el extremo lejano de los carriles en y = 45 px; el eje X de mundo 0 cae en x = 516 px (promedio de los carriles).
-            const float f = 0.0138f;
+            // Geometría: 1 px del dibujo = 0,0138 u × Stage01Compact (artScale 1,38 × 0,87 ≈ 1,20 con PPU 100). Los
+            // receptáculos están en y = 590 px y el extremo lejano de los carriles en y = 45 px; el eje X de mundo 0 cae en
+            // x = 516 px (promedio de los carriles). La compactación se hace alrededor de la línea de impacto (hitY fijo):
+            // pista, receptáculos, notas y rótulos se achican juntos y los carriles siguen alineados con el dibujo.
+            const float f = 0.0138f * Stage01Compact;
             const float hitY = -3.5f;
             const float xOrigin = 516f;
             const float yHitPx = 590f, yTopPx = 45f;
@@ -253,6 +258,14 @@ namespace DiosPunk.Rhythm.Editor
             logo.rectTransform.anchorMin = new Vector2(0f, 1f);
             logo.rectTransform.anchorMax = new Vector2(1f, 1f);
             logo.rectTransform.sizeDelta = new Vector2(0f, 413f);
+
+            // Orden de capas (de atrás hacia adelante): fondo → banner del logo → ilustración → cable → botones. El papel
+            // rasgado del banner cruza la cabeza del guitarrista: la ilustración va encima (como en el boceto) y el texto
+            // "DIOS PUNK" no se pisa porque queda a la izquierda de la ilustración. Se fija explícitamente porque los objetos
+            // ya existentes en la escena conservan su orden al regenerar.
+            bg.transform.SetSiblingIndex(0);
+            logo.transform.SetSiblingIndex(1);
+            illustrationImage.transform.SetSiblingIndex(2);
 
             // Cable de selección (Hover_Selección): se dibuja antes que los botones para quedar detrás.
             Sprite cableSprite = Art("Menu_Principal/Hover_Selección.png");

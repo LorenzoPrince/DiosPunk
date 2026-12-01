@@ -42,6 +42,9 @@ namespace DiosPunk.Rhythm
         [SerializeField] private Vector2 _multiplierPos = new Vector2(106f, -46f);
         [SerializeField] private Vector2 _accuracyPos = new Vector2(-62f, -4f);
 
+        private const float KeyLabelReferenceSize = 6f;
+        private const float KeyLabelReferenceScale = 1.38f;
+
         public bool Applied { get; private set; }
 
         public void Apply(StageTheme theme)
@@ -83,7 +86,8 @@ namespace DiosPunk.Rhythm
                     label.transform.localPosition = new Vector3(x, hitY + theme.KeyLabelOffsetY, 0f);
                     label.color = Color.white;
                     label.fontStyle = FontStyles.Bold;
-                    label.fontSize = 6f;
+                    // Proporcional a la escala del arte: 6 pt a la escala de referencia 1,38 (el rótulo achica con el receptáculo).
+                    label.fontSize = KeyLabelReferenceSize * (s / KeyLabelReferenceScale);
                     label.outlineWidth = 0.28f;
                     label.outlineColor = new Color32(0, 0, 0, 255);
                     if (label is TextMeshPro worldLabel) worldLabel.sortingOrder = 7;
