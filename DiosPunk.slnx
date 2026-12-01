@@ -1,0 +1,6 @@
+﻿<Solution>
+  <Project Path="DiosPunk.Rhythm.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="DiosPunk.Flow.csproj" />
+  <Project Path="DiosPunk.Rhythm.Editor.csproj" />
+</Solution>
