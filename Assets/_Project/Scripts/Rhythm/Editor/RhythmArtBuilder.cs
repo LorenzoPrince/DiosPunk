@@ -385,11 +385,28 @@ namespace DiosPunk.Rhythm.Editor
         /// debajo y la marca "Selección_Marca+Flecha" subraya el botón enfocado. Los botones se agrandan ×1,6 para que el
         /// texto escrito a máquina se lea.
         /// </summary>
+        // Hoja de la pausa un 17 % más chica (ADR-052): antes ×1,2 (924 de 1080 px de alto, pisaba el HUD superior y los
+        // receptáculos), ahora ×1,2 × 0,83 ≈ ×1,0. Los botones y sus posiciones son hijos de la hoja con tamaños absolutos:
+        // se escalan con el mismo factor para conservar la composición.
+        // 0,83 (−17 %) dejaba la hoja rozando el HUD; 0,72 la deja en ≈ 665 px de alto con aire arriba y abajo.
+        private const float PauseSheetScale = 0.72f;
+
+        // Marcador de selección de la pausa (BelowTargetRight). Los botones son sprites con el texto dibujado y recortados al
+        // ras, así que su rectángulo YA es la caja de la palabra; lo que lo alejaba era anclar el borde superior del sprite del
+        // marcador, que lleva la línea en su parte baja. Offset Y = px entre la palabra y el borde superior de la línea
+        // (negativo = debajo). Ancho = 1,05 × la palabra; el 40 % de la marca sobresale a la derecha (gancho y flecha al costado).
+        private const float PauseMarkerOffsetX = 0f;
+        private const float PauseMarkerOffsetY = -3f;
+        private const float PauseMarkerWidthFactor = 1.05f;
+        private const float PauseMarkerUnderlineTop = 41f / 64f; // fila donde empieza la línea en Selección_Marca+Flecha.png
+        private const float PauseMarkerRightOverhang = 0.4f;
+
         private static PauseMenuScreen BuildPauseWithArt(RectTransform root)
         {
+            float k = PauseSheetScale;
             Sprite paperSprite = Art("Pantalla_Pausa/Pausa_Papel.png");
             Image paper = FindOrCreateImage(root, "Paper", paperSprite, Color.white, Center, Center, Vector2.zero,
-                paperSprite.rect.size * 1.2f, Image.Type.Simple);
+                paperSprite.rect.size * (1.2f * k), Image.Type.Simple); // centrada en pantalla (anclaje y posición 0,0)
             RectTransform p = paper.rectTransform;
 
             Sprite markSprite = Art("Pantalla_Pausa/Selección_Marca+Flecha.png");
@@ -397,17 +414,23 @@ namespace DiosPunk.Rhythm.Editor
                 markSprite.rect.size, Image.Type.Simple);
             var marker = GetOrAdd<SelectionMarker>(mark.gameObject);
 
-            const float s = 1.6f;
-            Button resume = CreateArtButton(p, "ResumeButton", Art("Pantalla_Pausa/Boton_Reanudar.png"), Center, new Vector2(0f, 30f), s);
-            Button restart = CreateArtButton(p, "RestartButton", Art("Pantalla_Pausa/Boton_Reiniciar.png"), Center, new Vector2(0f, -100f), s);
-            Button options = CreateArtButton(p, "OptionsButton", Art("Pantalla_Pausa/Boton_Opciones.png"), Center, new Vector2(0f, -230f), s);
-            Button exit = CreateArtButton(p, "ExitButton", Art("Pantalla_Pausa/Boton_Salir.png"), Center, new Vector2(0f, -360f), s);
+            float s = 1.6f * k;
+            Button resume = CreateArtButton(p, "ResumeButton", Art("Pantalla_Pausa/Boton_Reanudar.png"), Center, new Vector2(0f, 30f * k), s);
+            Button restart = CreateArtButton(p, "RestartButton", Art("Pantalla_Pausa/Boton_Reiniciar.png"), Center, new Vector2(0f, -100f * k), s);
+            Button options = CreateArtButton(p, "OptionsButton", Art("Pantalla_Pausa/Boton_Opciones.png"), Center, new Vector2(0f, -230f * k), s);
+            Button exit = CreateArtButton(p, "ExitButton", Art("Pantalla_Pausa/Boton_Salir.png"), Center, new Vector2(0f, -360f * k), s);
 
             SetRefs(marker, ("_marker", mark.rectTransform), ("_defaultTarget", (RectTransform)resume.transform));
             var markerSo = new SerializedObject(marker);
-            markerSo.FindProperty("_placement").enumValueIndex = (int)SelectionMarker.Placement.BelowTarget;
-            markerSo.FindProperty("_offset").vector2Value = new Vector2(0f, 6f);
-            markerSo.FindProperty("_widthFactor").floatValue = 1.25f;
+            markerSo.FindProperty("_placement").enumValueIndex = (int)SelectionMarker.Placement.BelowTargetRight; // flecha al final de la palabra
+            // Subrayado limpio bajo la palabra (ADR-052): el offset vertical era +6 (hacia ARRIBA, sobre las letras); ahora
+            // baja unos px para que el borde superior de la marca quede debajo del texto. La marca se ancla al borde derecho de
+            // la palabra (BelowTargetRight) y mide el 80 % de su ancho (antes 125 %, centrada): la flecha queda alineada con
+            // el final de la palabra y el subrayado no se acerca a la opción de abajo aunque la palabra sea ancha.
+            markerSo.FindProperty("_offset").vector2Value = new Vector2(PauseMarkerOffsetX, PauseMarkerOffsetY);
+            markerSo.FindProperty("_widthFactor").floatValue = PauseMarkerWidthFactor;
+            markerSo.FindProperty("_underlineTopFraction").floatValue = PauseMarkerUnderlineTop;
+            markerSo.FindProperty("_rightOverhang").floatValue = PauseMarkerRightOverhang;
             markerSo.ApplyModifiedPropertiesWithoutUndo();
             AddMarkerTarget(resume, marker);
             AddMarkerTarget(restart, marker);

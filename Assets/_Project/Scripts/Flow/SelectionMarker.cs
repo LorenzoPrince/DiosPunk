@@ -18,7 +18,14 @@ namespace DiosPunk.Flow
             /// <summary>A la izquierda del botón, con el extremo derecho del marcador tocando su borde izquierdo (cable del menú).</summary>
             LeftOfTarget,
             /// <summary>Debajo del botón, centrado y del ancho del botón (subrayado de la pausa).</summary>
-            BelowTarget
+            BelowTarget,
+            /// <summary>
+            /// Subrayado pegado a la palabra y flecha a su costado derecho. Se ancla por la LÍNEA del arte (no por el borde
+            /// superior del sprite): su borde superior queda a _offset.y px bajo el borde inferior del botón (negativo =
+            /// debajo), y el gancho y la flecha, en el extremo derecho del sprite, sobresalen _rightOverhang del ancho de la
+            /// marca más allá del borde derecho del botón, sin cruzar las letras. Funciona con cualquier ancho de palabra.
+            /// </summary>
+            BelowTargetRight
         }
 
         [SerializeField] private RectTransform _marker;
@@ -29,6 +36,12 @@ namespace DiosPunk.Flow
         [SerializeField] private Vector2 _offset;
         [Tooltip("Solo BelowTarget: el marcador mide el ancho del botón por este factor.")]
         [SerializeField, Min(0.5f)] private float _widthFactor = 1.2f;
+        [Tooltip("Solo BelowTargetRight: fracción del alto del sprite donde empieza (arriba) la línea del subrayado " +
+                 "(Selección_Marca+Flecha: fila 41 de 64 = 0,64).")]
+        [SerializeField, Range(0f, 1f)] private float _underlineTopFraction = 0.64f;
+        [Tooltip("Solo BelowTargetRight: fracción del ancho de la marca que sobresale a la derecha del botón (el gancho y la " +
+                 "flecha quedan al costado de la palabra).")]
+        [SerializeField, Range(0f, 1f)] private float _rightOverhang = 0.4f;
         [Tooltip("Tiempo de seguimiento del movimiento (s). 0 = salto directo.")]
         [SerializeField, Min(0f)] private float _followSeconds = 0.1f;
 
@@ -81,13 +94,20 @@ namespace DiosPunk.Flow
             }
             else
             {
+                bool alignRight = _placement == Placement.BelowTargetRight;
                 float targetWidth = r.width * target.lossyScale.x / worldScale; // ancho del botón en px del canvas
                 float width = targetWidth * _widthFactor;
                 float aspect = _marker.sizeDelta.x > 0f ? _marker.sizeDelta.y / _marker.sizeDelta.x : 0.17f;
-                _marker.pivot = new Vector2(0.5f, 1f);
-                _marker.sizeDelta = new Vector2(width, width * aspect);
-                Vector3 edge = target.TransformPoint(new Vector3(r.center.x, r.yMin, 0f));
-                _goal = edge + new Vector3(_offset.x * worldScale, _offset.y * worldScale, 0f);
+                float height = width * aspect;
+                _marker.pivot = new Vector2(alignRight ? 1f : 0.5f, 1f);
+                _marker.sizeDelta = new Vector2(width, height);
+                Vector3 edge = target.TransformPoint(new Vector3(alignRight ? r.xMax : r.center.x, r.yMin, 0f));
+
+                // BelowTargetRight: sube el sprite lo que mide el tramo de arriba de la línea (la línea, no el borde del sprite,
+                // queda bajo la palabra) y lo corre a la derecha para que el gancho y la flecha queden junto a la palabra.
+                float dx = _offset.x + (alignRight ? _rightOverhang * width : 0f);
+                float dy = _offset.y + (alignRight ? _underlineTopFraction * height : 0f);
+                _goal = edge + new Vector3(dx * worldScale, dy * worldScale, 0f);
             }
 
             if (snap || _followSeconds <= 0f)

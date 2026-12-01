@@ -1,4 +1,4 @@
-# DIOS PUNK — TECHNICAL LOG
+﻿# DIOS PUNK — TECHNICAL LOG
 
 > Bitácora técnica viva. **Se actualiza en cada cambio o implementación.**
 > Los commits los realiza el equipo manualmente (GitHub Desktop); Claude solo genera código/archivos y actualiza este log.
@@ -556,7 +556,29 @@ Una entrada por decisión; nunca se borran (si cambian: `Superseded by ADR-XXX`)
   - El epílogo sigue con el texto borrador anterior.
   - Probar jugando: Nivel 1 hasta el final con birome y Siguiente / Saltar, y comprobar que en los niveles 4 y 5 se pasa directo a Resultados.
 
-<!-- Añadir ADR-052+ debajo -->
+### ADR-052 — Pausa: hoja más chica y marcador de selección pegado a la palabra, con la flecha al costado
+- **Estado:** Aceptada (compilado y regenerado sin errores; verificado con renders de las 4 opciones en el editor; **sin probar en Play Mode con el mouse y el teclado**) · **Fecha:** 2026-12-01 · Modifica ADR-044 (pausa) y ADR-045 (`SelectionMarker`). Reemplaza la primera versión de este ADR (hoja ×0,83 y marcador anclado por su borde superior).
+- **1. Hoja de libreta (`BuildPauseWithArt`):**
+  - `PauseSheetScale = 0,72`: la hoja pasa de ×1,2 a ×0,864 (**−28 %**) y mide **664 px de alto** (antes 924) por 505 de ancho. Una primera pasada con 0,83 (−17 %, 765 px) seguía rozando el HUD y se bajó a 0,72 a pedido del equipo.
+  - **Encuadre:** centrada en pantalla (anclaje y posición 0,0), de 208 a 872 px de 1080. Arriba queda ~43 px de aire bajo el panel de progreso (termina en ≈165 px) y abajo la esquina inferior izquierda queda a ~5 a 25 px de los receptáculos (la hoja está inclinada).
+  - **Botones:** son hijos de la hoja con tamaño y posición absolutos, así que se escalan con el mismo factor (×1,6 → ×1,15 y posiciones ×0,72): se conserva la composición y los 4 botones quedan dentro de la hoja.
+- **2. Marcador de selección (subrayado + flecha):**
+  - **Diagnóstico corregido:** los botones de la pausa **no llevan texto TMP**: son sprites con la palabra dibujada y recortados al ras (márgenes transparentes de 0 a 4 px, medidos). Su `RectTransform` **ya es la caja de la palabra**, no hay hueco que medir con `preferredHeight`. La distancia venía del sprite del **marcador**: `Selección_Marca+Flecha.png` (381 × 64) lleva la línea del subrayado en su parte baja (filas 41 a 56) y el gancho y la flecha en el extremo derecho. Anclar su borde superior dejaba la línea ~30 px bajo la palabra, a mitad de camino de la opción de abajo.
+  - **`SelectionMarker.Placement.BelowTargetRight` (nuevo):** se ancla por la **línea** del arte, no por el borde del sprite.
+    - `_offset.y` = px entre el borde inferior de la palabra y el borde superior de la línea (negativo = debajo): **−3 px**.
+    - `_underlineTopFraction` = 41/64 = 0,64: fracción del alto del sprite donde empieza la línea. El sprite se sube ese tramo para que la línea, y no el borde del sprite, quede junto a la palabra.
+    - `_rightOverhang` = 0,40: fracción del ancho de la marca que sobresale a la derecha del botón. El gancho y la flecha quedan **al costado** de la palabra, sin cruzar las letras.
+    - `_widthFactor` = 1,05: ancho de la marca respecto de la palabra.
+    - Funciona con cualquier ancho de palabra y no cambia `BelowTarget` ni `LeftOfTarget` (cable del menú).
+  - **Constantes** en `RhythmArtBuilder`: `PauseMarkerOffsetX/Y`, `PauseMarkerWidthFactor`, `PauseMarkerUnderlineTop`, `PauseMarkerRightOverhang`.
+  - **Resultado medido (render, 1920 × 1080):**
+    - La línea queda a ~3 px bajo las letras y a ~40 px de la opción siguiente.
+    - La flecha termina a ~12 px del borde derecho de la hoja en "Reiniciar" (la palabra más ancha) y con más margen en las demás.
+    - Ninguna marca toca letras. En "Salir" (la más corta) la marca es proporcionalmente chica.
+- **Sin allocations nuevas:** solo cambian constantes y el cálculo del seguimiento, que ocurre al mover la selección (evento). El `Update` del marcador sigue corriendo solo durante el desplazamiento.
+- **Pendiente:** ver la pausa en Play Mode (hoja sobre el HUD real, marcador con mouse y teclado en las 4 opciones). Si la marca de "Salir" resulta muy chica, se puede fijar un ancho mínimo.
+
+<!-- Añadir ADR-053+ debajo -->
 
 ---
 
@@ -640,6 +662,7 @@ Formato: `YYYY-MM-DD · [módulo] · descripción · archivos`
 - 2026-11-04 · [Rhythm/Editor] · Herramienta `DiosPunk/Rhythm/Build Test Setup` (`Assets/_Project/Scripts/Rhythm/Editor/`, asmdef `DiosPunk.Rhythm.Editor`): genera sprites placeholder (`Art/Placeholders`), WAV de metrónomo 120 BPM (`Audio/Placeholders`, PCM mono), `Prefabs/Note.prefab`, `Data/Songs/TestSong_120BPM.asset` (64 notas, 1 por beat) y arma la escena (RhythmTrack, HitBar y=-3.5, cámara ortográfica 5, DebugCanvas + RhythmDebugHUD). Idempotente. Scripts M01/M02 compilan sin errores; en Play Mode inició sin errores, el feel de timing aún no se probó con teclado.
 - 2026-11-04 · [Rhythm/Debug] · Sistema de Debug & Testing: `RhythmHitFeedback` (pads por carril Verde/Amarillo/Rojo), gizmos de ventanas Perfect/Good/Early Miss en `RhythmTrackController`, `RhythmDebugAutoPlayer` (bot: AlwaysPerfect/AlwaysGood/SimulateMisses/HumanRandom gaussiano con semilla), `RhythmDebugTools` (F1 autoplay, F2 reiniciar, F3 pausa, F4 modo bot, +/- latencia ±5 ms; resumen en consola al terminar/pausar; monitor de GC con ProfilerRecorder), `RhythmStats` (media y desvío estándar por Welford). `SongClock` gana `Pause/Resume` y `SongTimeToInputRealtime` (inversa exacta). El builder del escenario agrega todo. Compila sin errores; la prueba end-to-end en Play Mode no se pudo ejecutar con el editor sin foco.
 - 2026-11-04 · [Rhythm] · Validación manual en Play Mode por el equipo: M01/M02 + sistema de debug funcionan según lo esperado (reportado por el usuario; sin cifras de GC/latencia registradas aún).
+- 2026-12-01 · [UI/Arte] · Bloque 4 (ADR-052): hoja de la pausa más chica y centrada (`PauseSheetScale` 0,72: 924 → 664 px de alto, botones escalados con ella) y marcador de selección anclado por la línea del arte con el nuevo `SelectionMarker.Placement.BelowTargetRight` (línea 3 px bajo la palabra, gancho y flecha al costado derecho). Compilado y regenerado.
 - 2026-12-01 · [Flow/Narrativa] · Bloque 3 (ADR-051): estado `PostLevel` (`GameState`, `GameStateMachine`, `GameplayFlowController` con `_postLevel` y resultados pendientes), `LevelData.PostLevelDialogue` / `HasPostLevelDialogue`, pantalla `PostLevelScreen` (otra instancia de `PreLevelDialoguePresenter`), guion definitivo de los niveles 1 a 3 (pre y pos) con 4 y 5 provisionales, títulos "Nivel N - ...", sin respuestas placeholder, selector de niveles sin "NIVEL N" duplicado. Compilado y regenerado.
 - 2026-11-30 · [Rhythm/Arte] · Bloque 2 (ADR-050): pista del Nivel 1 22 % más chica (`artScale` 0,936, `spawnY` 1,60, `noteSpeed` 4,30), proyección perspectiva cónica en `RhythmTrackController.Project` (`StageTheme.DepthRatio`, `_perspectiveStrength`), notas alargadas (`NoteData.durationSeconds`, `durationBeats`/`duration` en el importador, `LaneReleased` en el input, `_holding` y cierre Perfect/Miss en el controlador, cola trapezoidal en `NoteView`). Compilado y regenerado. Cierre 2026-12-01: `_perspectiveStrength` 0,75, 3 holds de prueba en el Nivel 2 (`RhythmLevelContentBuilder.AddTestHolds`) y juicio del hold verificado con reloj simulado (8 casos OK).
 - 2026-11-30 · [Arte/UI] · Bloque 1 (ADR-049): en el menú principal la ilustración pasa por encima del banner del logo (`SetSiblingIndex` en `BuildMainMenuWithArt`); pista del Nivel 1 un 13 % más compacta (`Stage01Compact = 0,87` en `CreateStage01`: `artScale` 1,20, `spawnY` 3,04, `noteSpeed` 5,51) y rótulos de teclas con tamaño proporcional (`StageThemeApplier`). Compilado y regenerado.
