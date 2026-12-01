@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: DiosPunk.Rhythm::DiosPunk.Rhythm.StageTheme
   _background: {fileID: 21300000, guid: 9b2aff292ff597f438d6f86acf3b1be4, type: 3}
   _highway: {fileID: 21300000, guid: 491c01e14c19c7d4f9902c80b51d1758, type: 3}
-  _highwayPosition: {x: 0.090045, y: -0.67258716}
+  _highwayPosition: {x: 0.070235096, y: -1.2946179}
   _notes:
   - {fileID: 21300000, guid: bbf78e39ce892044ca277c724087d5f7, type: 3}
   - {fileID: 21300000, guid: 69809e5f2f5a7314a9173cb9c03cc455, type: 3}
@@ -26,21 +26,22 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 6a47a0a7ce3f5e245aa032b3f2aa85eb, type: 3}
   - {fileID: 21300000, guid: 39a4230ba5defef4d8bcdf2650a3b814, type: 3}
   _laneBottomX:
-  - -4.2410955
-  - -1.5005217
-  - 1.3552493
-  - 4.3737254
+  - -3.3080544
+  - -1.1704069
+  - 1.0570945
+  - 3.4115057
   _laneTopX:
-  - -1.1251904
-  - -0.60474813
-  - 0.04724964
-  - 0.54264086
-  _artScale: 1.2005999
+  - -0.8776485
+  - -0.4717035
+  - 0.036854718
+  - 0.42325988
+  _artScale: 0.93646795
   _hitLineY: -3.5
-  _spawnY: 3.0432696
-  _noteSpeed: 5.510122
-  _noteTopScale: 0.22
+  _spawnY: 1.6037502
+  _noteSpeed: 4.297895
+  _noteTopScale: 0.19360022
   _keyLabelOffsetY: 0
+  _perspectiveStrength: 1
   _perfect:
   - {fileID: 21300000, guid: 90d839078e8094a46b7395cadc302c60, type: 3}
   - {fileID: 21300000, guid: 0784cafc1207e824aa5faacf054d3c7a, type: 3}

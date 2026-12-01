@@ -12,6 +12,7 @@
 //   targetTimeDSP = firstBeatSeconds + beat * 60 / bpm + globalOffsetMs / 1000
 //   Si una nota no trae "beat" se usa su "time" (segundos desde el primer sample del audio).
 //   Para corregir sincronia general alcanza con cambiar "globalOffsetMs" en el JSON y reimportar.
+//   Notas alargadas (opcional): "durationBeats" (en beats) o "duration" (en segundos). Sin esos campos = nota simple.
 //
 // Nota: SongData esta en el ensamblado DiosPunk.Rhythm. Si ese .asmdef NO tiene "Auto Referenced" activado,
 // crear un Editor .asmdef en Assets/Editor que referencie DiosPunk.Rhythm (Platforms: solo Editor).
@@ -35,6 +36,9 @@ namespace DiosPunk.EditorTools
             public double time = -1.0;
             public int lane;
             public bool isDebuffNote;
+            // Nota alargada (opcional): duración en beats (fuente de verdad, como "beat") o en segundos. Ausente o <= 0 = tap.
+            public float durationBeats = -1f;
+            public double duration = -1.0;
             public string section;
             public string pitch;
         }
@@ -121,6 +125,7 @@ namespace DiosPunk.EditorTools
             double secondsPerBeat = 60.0 / chart.bpm;
             double offset = chart.globalOffsetMs / 1000.0;
             int skipped = 0;
+            int holds = 0;
 
             notesProp.arraySize = chart.notes.Length;
             int write = 0;
@@ -135,6 +140,10 @@ namespace DiosPunk.EditorTools
                 el.FindPropertyRelative("targetTimeDSP").doubleValue = t;
                 el.FindPropertyRelative("laneIndex").intValue = n.lane;
                 el.FindPropertyRelative("isDebuffNote").boolValue = n.isDebuffNote;
+
+                double dur = n.durationBeats > 0f ? n.durationBeats * secondsPerBeat : (n.duration > 0.0 ? n.duration : 0.0);
+                el.FindPropertyRelative("durationSeconds").floatValue = (float)dur;
+                if (dur > 0.0) holds++;
             }
             notesProp.arraySize = write;
 
@@ -146,7 +155,7 @@ namespace DiosPunk.EditorTools
             AssetDatabase.SaveAssets();
 
             imported = write;
-            Debug.Log($"[Charts] {song.name}: {write} notas importadas desde {Path.GetFileName(path)} " +
+            Debug.Log($"[Charts] {song.name}: {write} notas importadas ({holds} alargadas) desde {Path.GetFileName(path)} " +
                       $"(bpm {chart.bpm.ToString(CultureInfo.InvariantCulture)}, offset {chart.globalOffsetMs} ms" +
                       (skipped > 0 ? $", {skipped} ignoradas por carril/tiempo invalido" : "") + ").", song);
             return true;
@@ -178,7 +187,8 @@ namespace DiosPunk.EditorTools
                     beat = -1f,                    // se exporta en segundos absolutos
                     time = notes[i].targetTimeDSP,
                     lane = notes[i].laneIndex,
-                    isDebuffNote = notes[i].isDebuffNote
+                    isDebuffNote = notes[i].isDebuffNote,
+                    duration = notes[i].durationSeconds > 0f ? notes[i].durationSeconds : -1.0
                 };
             }
             File.WriteAllText(path, JsonUtility.ToJson(chart, true), Encoding.UTF8);

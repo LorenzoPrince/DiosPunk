@@ -19,5 +19,13 @@ namespace DiosPunk.Rhythm
 
         /// <summary>Nota "injusta" generada por un debuff (se tiñe distinto en pista).</summary>
         public bool isDebuffNote;
+
+        /// <summary>
+        /// Duración en segundos de una nota alargada (hold). 0 = nota simple (tap). Con duración, la cabeza se juzga como
+        /// una nota normal y el cierre (mantener hasta targetTimeDSP + durationSeconds) es un segundo juicio.
+        /// </summary>
+        public float durationSeconds;
+
+        public bool IsHold => durationSeconds > 0f;
     }
 }

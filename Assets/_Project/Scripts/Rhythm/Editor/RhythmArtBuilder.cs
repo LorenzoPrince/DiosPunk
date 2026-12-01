@@ -99,8 +99,9 @@ namespace DiosPunk.Rhythm.Editor
         private static readonly float[] s_laneC = { 443.71f, 471.79f, 510.94f, 534.85f };
         private static readonly float[] s_laneS = { -0.4762f, -0.1369f, 0.1999f, 0.5855f };
 
-        // Pista del Nivel 1 un 13 % más compacta (ADR-049) para que respire el fondo y el HUD superior.
-        private const float Stage01Compact = 0.87f;
+        // Pista del Nivel 1 más compacta: −13 % (ADR-049) y −22 % adicional (ADR-050) = 0,87 × 0,78 ≈ 0,679
+        // (artScale ≈ 0,94) para dejar aire bajo el HUD y a los costados para el escenario y los NPC.
+        private const float Stage01Compact = 0.87f * 0.78f;
 
         private static StageTheme CreateStage01()
         {
@@ -117,7 +118,7 @@ namespace DiosPunk.Rhythm.Editor
                 AssetDatabase.CreateAsset(theme, path);
             }
 
-            // Geometría: 1 px del dibujo = 0,0138 u × Stage01Compact (artScale 1,38 × 0,87 ≈ 1,20 con PPU 100). Los
+            // Geometría: 1 px del dibujo = 0,0138 u × Stage01Compact (artScale 1,38 × 0,679 ≈ 0,94 con PPU 100). Los
             // receptáculos están en y = 590 px y el extremo lejano de los carriles en y = 45 px; el eje X de mundo 0 cae en
             // x = 516 px (promedio de los carriles). La compactación se hace alrededor de la línea de impacto (hitY fijo):
             // pista, receptáculos, notas y rótulos se achican juntos y los carriles siguen alineados con el dibujo.
@@ -156,7 +157,11 @@ namespace DiosPunk.Rhythm.Editor
             so.FindProperty("_hitLineY").floatValue = hitY;
             so.FindProperty("_spawnY").floatValue = spawnY;
             so.FindProperty("_noteSpeed").floatValue = noteSpeed;
-            so.FindProperty("_noteTopScale").floatValue = 0.22f;
+            // Escala lejana coherente con la convergencia de los carriles del dibujo (1 / relación de profundidad), la misma
+            // que usa la proyección cónica; _perspectiveStrength 1 = perspectiva real (ADR-050).
+            float depthRatio = (bottom[3] - bottom[0]) / (top[3] - top[0]);
+            so.FindProperty("_noteTopScale").floatValue = Mathf.Clamp(1f / depthRatio, 0.1f, 1f);
+            so.FindProperty("_perspectiveStrength").floatValue = 1f;
             so.FindProperty("_keyLabelOffsetY").floatValue = 0f; // rótulo centrado sobre el receptáculo
 
             SetSpriteArray(so.FindProperty("_perfect"), i => Art("PrimerNivel_Peatonal/Perfect_" + (i + 1) + ".png"), 2);

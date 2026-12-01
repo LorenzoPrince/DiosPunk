@@ -86,24 +86,35 @@ namespace DiosPunk.Rhythm
 
         private readonly InputAction[][] _sets;
         private readonly Action<InputAction.CallbackContext>[][] _handlers;
+        private readonly Action<InputAction.CallbackContext>[][] _releaseHandlers;
         private bool _enabled;
 
-        public LaneInputSet(Action<int, double> onPress)
+        /// <param name="onPress">(carril, timestamp) al pulsar.</param>
+        /// <param name="onRelease">Opcional: (carril, timestamp) al soltar (notas alargadas). Botón: canceled = soltado.</param>
+        public LaneInputSet(Action<int, double> onPress, Action<int, double> onRelease = null)
         {
             int lanes = RhythmInputReader.LaneCount;
             _sets = new InputAction[s_bindings.Length][];
             _handlers = new Action<InputAction.CallbackContext>[s_bindings.Length][];
+            _releaseHandlers = new Action<InputAction.CallbackContext>[s_bindings.Length][];
 
             for (int set = 0; set < s_bindings.Length; set++)
             {
                 _sets[set] = new InputAction[lanes];
                 _handlers[set] = new Action<InputAction.CallbackContext>[lanes];
+                _releaseHandlers[set] = new Action<InputAction.CallbackContext>[lanes];
                 for (int lane = 0; lane < lanes; lane++)
                 {
                     int capturedLane = lane; // captura única, en init
                     var action = new InputAction("Lane" + lane + "_Set" + set, InputActionType.Button, s_bindings[set][lane]);
                     Action<InputAction.CallbackContext> handler = ctx => onPress(capturedLane, ctx.time);
                     action.performed += handler;
+                    if (onRelease != null)
+                    {
+                        Action<InputAction.CallbackContext> release = ctx => onRelease(capturedLane, ctx.time);
+                        action.canceled += release;
+                        _releaseHandlers[set][lane] = release;
+                    }
                     _sets[set][lane] = action;
                     _handlers[set][lane] = handler;
                 }
@@ -150,6 +161,7 @@ namespace DiosPunk.Rhythm
                 for (int lane = 0; lane < _sets[set].Length; lane++)
                 {
                     _sets[set][lane].performed -= _handlers[set][lane];
+                    if (_releaseHandlers[set][lane] != null) _sets[set][lane].canceled -= _releaseHandlers[set][lane];
                     _sets[set][lane].Dispose();
                 }
             }

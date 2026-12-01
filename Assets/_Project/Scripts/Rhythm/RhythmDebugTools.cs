@@ -193,7 +193,7 @@ namespace DiosPunk.Rhythm
                 : "\n  GC Alloc/frame: no disponible en este build";
             string game = _session == null ? string.Empty
                 : $"\n  Puntaje {_session.Score.Score}, precision ponderada {_session.Score.AccuracyPercent:F1}%, vida {_session.Health.Current:F0}/{_session.Health.Max:F0}";
-            Debug.Log(_track.Stats.BuildSummary(title, _track.TotalNotes) + game + gc);
+            Debug.Log(_track.Stats.BuildSummary(title, _track.TotalJudgements) + game + gc);
             _skipFrames = 2; // el propio log y el string alocan: no contarlos
         }
 

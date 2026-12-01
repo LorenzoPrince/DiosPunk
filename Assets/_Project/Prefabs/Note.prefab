@@ -107,3 +107,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: DiosPunk.Rhythm::DiosPunk.Rhythm.NoteView
   _renderer: {fileID: 4633477008433707509}
   _debuffDarken: 0.5
+  _tailWidth: 0.55
+  _tailAlpha: 0.45
+  _tailHeldAlpha: 0.85

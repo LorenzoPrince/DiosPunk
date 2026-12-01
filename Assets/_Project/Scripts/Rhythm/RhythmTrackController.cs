@@ -50,6 +50,9 @@ namespace DiosPunk.Rhythm
         private ObjectPool<NoteView> _pool;
         private NoteData[] _notes = Array.Empty<NoteData>();
         private readonly List<NoteView> _active = new List<NoteView>(64);
+        // Notas alargadas en curso (cabeza acertada, tecla mantenida): una por carril, fuera de _active.
+        private readonly NoteView[] _holding = new NoteView[RhythmInputReader.LaneCount];
+        private int _holdCount;
         private int _nextSpawn;
         private double _lookaheadSeconds;
         private double _lateWindowSeconds; // más allá de esto sin pulsar = Miss (borde exterior de la ventana Bad)
@@ -60,6 +63,10 @@ namespace DiosPunk.Rhythm
 
         // Escenario con arte definitivo (perspectiva): null = pista recta placeholder.
         private StageTheme _stage;
+        // Proyección cónica (ver Project): relación de profundidad lejos/cerca y normalización de la curva.
+        private float _depthRatio = 1f;
+        private float _conicNorm = 1f;
+        private float _perspectiveStrength;
 
         /// <summary>Resultado de un juicio: tipo, carril y delta en ms (negativo = temprano, positivo = tarde).</summary>
         public event Action<HitType, int, float> NoteJudged;
@@ -83,6 +90,8 @@ namespace DiosPunk.Rhythm
         public HitWindows Windows => _permissive ? _punkWindows : _windows;
         public RhythmStats Stats { get; } = new RhythmStats();
         public int TotalNotes => _notes.Length;
+        /// <summary>Juicios totales de la canción: uno por nota más el cierre de cada nota alargada.</summary>
+        public int TotalJudgements => _notes.Length + _holdCount;
 
         /// <summary>
         /// Duración de la pista en segundos desde el primer sample del audio: el mayor entre la última nota (más un
@@ -126,11 +135,13 @@ namespace DiosPunk.Rhythm
         private void OnEnable()
         {
             _input.LanePressed += OnLanePressed;
+            _input.LaneReleased += OnLaneReleased;
         }
 
         private void OnDisable()
         {
             _input.LanePressed -= OnLanePressed;
+            _input.LaneReleased -= OnLaneReleased;
         }
 
         private void Start()
@@ -171,6 +182,9 @@ namespace DiosPunk.Rhythm
             _hitLineY = stage.HitLineY;
             _spawnY = stage.SpawnY;
             _noteSpeed = stage.NoteSpeed;
+            _depthRatio = stage.DepthRatio;
+            _conicNorm = 1f / (1f - 1f / _depthRatio);
+            _perspectiveStrength = stage.PerspectiveStrength;
             RecomputeDerived();
         }
 
@@ -242,10 +256,13 @@ namespace DiosPunk.Rhythm
             // Un suscriptor (p. ej. Game Over) pudo detener la canción durante el juicio.
             if (!_running) return;
 
+            ProcessHoldCompletions(_clock.JudgementTime);
+            if (!_running) return;
+
             UpdateNotePositions(songTime);
 
             // El nivel termina al resolverse la última nota Y al acabar el audio (clip.length): no se corta el final del tema.
-            if (_nextSpawn >= _notes.Length && _active.Count == 0 && songTime >= DurationSeconds)
+            if (_nextSpawn >= _notes.Length && _active.Count == 0 && !AnyHolding() && songTime >= DurationSeconds)
             {
                 _running = false;
                 SongFinished?.Invoke();
@@ -261,7 +278,7 @@ namespace DiosPunk.Rhythm
             {
                 NoteData data = _notes[_nextSpawn];
                 NoteView view = _pool.Get();
-                view.Init(data.laneIndex, data.targetTimeDSP, data.isDebuffNote, GetLaneColor(data.laneIndex));
+                view.Init(data.laneIndex, data.targetTimeDSP, data.isDebuffNote, GetLaneColor(data.laneIndex), data.durationSeconds);
                 if (_stage != null) view.SetArt(_stage.Notes[data.laneIndex], _stage.ArtScale, data.isDebuffNote);
                 PlaceNote(view, songTime);
                 _active.Add(view);
@@ -272,26 +289,80 @@ namespace DiosPunk.Rhythm
         private void UpdateNotePositions(double songTime)
         {
             for (int i = 0; i < _active.Count; i++) PlaceNote(_active[i], songTime);
+            for (int lane = 0; lane < _holding.Length; lane++)
+            {
+                if (_holding[lane] != null) PlaceNote(_holding[lane], songTime);
+            }
         }
+
+        /// <summary>
+        /// Fracción LINEAL del recorrido para un tiempo restante hasta el impacto: 0 en la línea de impacto, 1 en el punto
+        /// de nacimiento. Es proporcional al tiempo (la "profundidad" real sobre la pista) y no a la posición en pantalla.
+        /// </summary>
+        private float TimeToDepth(double secondsToHit)
+        {
+            return (float)(secondsToHit * _noteSpeed * _speedMultiplier) / (_spawnY - _hitLineY);
+        }
+
+        /// <summary>
+        /// Proyección perspectiva cónica de la pista (ADR-050). La nota avanza a velocidad constante en profundidad:
+        /// z(w) = 1 + (r − 1)·w, con r = relación de profundidad lejos/cerca medida en la convergencia de los carriles de
+        /// Highway.png (r = ancho de carriles abajo / arriba). En pantalla el desplazamiento y el tamaño van como 1/z:
+        /// u = (1 − 1/z) / (1 − 1/r) y escala = 1/z. Al fondo la nota es chica y avanza despacio; cerca de la línea se agranda
+        /// y acelera, como un objeto real que se acerca a velocidad uniforme. w = 0 ⇔ u = 0 (el instante de impacto no
+        /// cambia) y w = 1 ⇔ u = 1 (nace en el mismo punto). _perspectiveStrength mezcla con el mapeo lineal anterior (0).
+        /// </summary>
+        private void Project(float w, out float u, out float scale)
+        {
+            float z = 1f + (_depthRatio - 1f) * w;
+            if (z < 0.5f) z = 0.5f; // notas que ya cruzaron la línea (ventana tardía): sin dividir por ~0
+            float inv = 1f / z;
+            float conicU = (1f - inv) * _conicNorm;
+
+            u = Mathf.LerpUnclamped(w, conicU, _perspectiveStrength);
+            float linearScale = Mathf.LerpUnclamped(1f, _stage.NoteTopScale, w);
+            scale = Mathf.Clamp(Mathf.LerpUnclamped(linearScale, inv, _perspectiveStrength), 0.05f, 1.15f);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>Solo editor: coloca una nota como en juego para un tiempo de canción dado (renders de verificación).</summary>
+        public void EditorPreviewPlace(NoteView view, double songTime) => PlaceNote(view, songTime);
+#endif
 
         private void PlaceNote(NoteView view, double songTime)
         {
-            float y = _hitLineY + (float)((view.TargetTime - songTime) * _noteSpeed * _speedMultiplier);
+            // Nota alargada mantenida: la cabeza queda fija en la línea de impacto y la cola se consume.
+            float wHead = view.IsHolding ? 0f : TimeToDepth(view.TargetTime - songTime);
+            float wEnd = 0f;
+            if (view.IsHold)
+            {
+                wEnd = TimeToDepth(view.EndTime - songTime);
+                if (wEnd > 1f) wEnd = 1f; // la cola sale del extremo lejano de la pista
+                if (wEnd < wHead) wEnd = wHead;
+            }
 
             if (_stage != null)
             {
-                // Perspectiva: u = 0 en la línea de impacto, 1 en el extremo lejano. La X sigue la recta del carril dibujado
-                // y la nota se achica hacia el fondo (sin pasar de 1,15 si ya cruzó la línea).
-                float u = (y - _hitLineY) / (_spawnY - _hitLineY);
+                // Perspectiva: la X sigue la recta del carril dibujado y la nota se achica hacia el fondo.
                 int lane = view.LaneIndex;
+                Project(wHead, out float u, out float scale);
                 float x = Mathf.LerpUnclamped(_stage.LaneBottomX[lane], _stage.LaneTopX[lane], u);
-                float scale = Mathf.Clamp(Mathf.LerpUnclamped(1f, _stage.NoteTopScale, u), _stage.NoteTopScale, 1.15f);
+                float y = Mathf.LerpUnclamped(_hitLineY, _spawnY, u);
                 view.SetPlacement(x, y, scale);
+
+                if (view.IsHold)
+                {
+                    Project(wEnd, out float ue, out float scaleEnd);
+                    view.SetTail(Mathf.LerpUnclamped(_stage.LaneBottomX[lane], _stage.LaneTopX[lane], ue),
+                        Mathf.LerpUnclamped(_hitLineY, _spawnY, ue), scaleEnd);
+                }
                 return;
             }
 
             float flatX = (view.LaneIndex - (RhythmInputReader.LaneCount - 1) * 0.5f) * _laneSpacing;
-            view.SetPosition(flatX, y);
+            float span = _spawnY - _hitLineY;
+            view.SetPosition(flatX, _hitLineY + wHead * span);
+            if (view.IsHold) view.SetTail(flatX, _hitLineY + wEnd * span, 1f);
         }
 
         // ---------- Juicio ----------
@@ -307,14 +378,19 @@ namespace DiosPunk.Rhythm
 
                 _active.RemoveAt(0);
                 int lane = head.LaneIndex;
+                bool hold = head.IsHold;
                 _pool.Release(head);
                 Report(HitType.Miss, lane, (float)(late * 1000.0));
+                // Nota alargada sin tocar: el cierre tampoco se logra (Miss). Cada hold aporta siempre 2 juicios.
+                if (hold && _running) Report(HitType.Miss, lane, 0f);
+                if (!_running) return;
             }
         }
 
         private void OnLanePressed(int lane, double inputRealtime)
         {
             if (!_running || _clock.IsPaused) return;
+            if (_holding[lane] != null) return; // el carril está ocupado por una nota alargada en curso
 
             // Primera nota (la más próxima en el tiempo) de ese carril.
             int index = -1;
@@ -331,8 +407,71 @@ namespace DiosPunk.Rhythm
             if (result == HitType.None) return;
 
             _active.RemoveAt(index);
+
+            if (view.IsHold && (result == HitType.Perfect || result == HitType.Good))
+            {
+                // Cabeza acertada: empieza el mantenido. El cierre se juzga al soltar o al llegar al final.
+                _holding[lane] = view;
+                view.SetHolding(true);
+                Report(result, lane, (float)deltaMs);
+                return;
+            }
+
+            bool brokenHold = view.IsHold;
             _pool.Release(view);
             Report(result, lane, (float)deltaMs);
+            // Cabeza con Bad / Miss temprano: el hold no arranca y su cierre cuenta como Miss.
+            if (brokenHold && _running) Report(HitType.Miss, lane, 0f);
+        }
+
+        private void OnLaneReleased(int lane, double inputRealtime)
+        {
+            // En pausa se ignora (abrir el menú no debe cortar el hold); el cierre sigue esperando al reanudar.
+            if (!_running || _clock.IsPaused) return;
+            NoteView view = _holding[lane];
+            if (view == null) return;
+
+            double releaseTime = _clock.InputRealtimeToSongTime(inputRealtime);
+            double remaining = view.EndTime - releaseTime;
+            if (remaining <= HoldReleaseToleranceSeconds) CompleteHold(lane, HitType.Perfect, 0f);
+            else CompleteHold(lane, HitType.Miss, (float)(-remaining * 1000.0)); // soltó antes: corta la cola
+        }
+
+        /// <summary>Tolerancia al soltar antes del final: la ventana Good vigente (115 ms; 145 con Modo Punk).</summary>
+        private double HoldReleaseToleranceSeconds => Windows.goodMs * 0.001;
+
+        // Mantenida hasta el final: el cierre se concede en el instante exacto (tiempo de juicio, con la latencia aplicada).
+        private void ProcessHoldCompletions(double judgementTime)
+        {
+            for (int lane = 0; lane < _holding.Length; lane++)
+            {
+                NoteView view = _holding[lane];
+                if (view == null || judgementTime < view.EndTime) continue;
+                CompleteHold(lane, HitType.Perfect, 0f);
+                if (!_running) return;
+            }
+        }
+
+        /// <summary>
+        /// Cierre de una nota alargada: Perfect si se mantuvo hasta el final (delta 0: no altera la media de timing de las
+        /// pulsaciones) o Miss si se soltó antes (rompe combo, resta vida, carga Punk de rescate).
+        /// </summary>
+        private void CompleteHold(int lane, HitType result, float deltaMs)
+        {
+            NoteView view = _holding[lane];
+            _holding[lane] = null;
+            view.SetHolding(false);
+            _pool.Release(view);
+            Report(result, lane, deltaMs);
+        }
+
+        private bool AnyHolding()
+        {
+            for (int lane = 0; lane < _holding.Length; lane++)
+            {
+                if (_holding[lane] != null) return true;
+            }
+            return false;
         }
 
         private void Report(HitType type, int lane, float deltaMs)
@@ -362,8 +501,16 @@ namespace DiosPunk.Rhythm
             Array.Sort(_notes, s_byTime);
             _notesBuiltFor = _song;
 
-            // _notes está ordenada por tiempo: la última es la más tardía.
-            float lastNote = _notes.Length > 0 ? (float)_notes[_notes.Length - 1].targetTimeDSP + 0.1f : 0f;
+            // La nota que termina más tarde (una alargada puede terminar después de la última cabeza).
+            _holdCount = 0;
+            double lastEnd = 0.0;
+            for (int i = 0; i < _notes.Length; i++)
+            {
+                if (_notes[i].IsHold) _holdCount++;
+                double end = _notes[i].targetTimeDSP + Math.Max(0f, _notes[i].durationSeconds);
+                if (end > lastEnd) lastEnd = end;
+            }
+            float lastNote = _notes.Length > 0 ? (float)lastEnd + 0.1f : 0f;
 
             // La duración real es la del audio (si es más larga que el chart): así el nivel y la barra de progreso
             // llegan al final del tema (p. ej. 83,2 s) y no a la última nota (78,5 s).
@@ -381,6 +528,13 @@ namespace DiosPunk.Rhythm
         {
             for (int i = 0; i < _active.Count; i++) _pool.Release(_active[i]);
             _active.Clear();
+            for (int lane = 0; lane < _holding.Length; lane++)
+            {
+                if (_holding[lane] == null) continue;
+                _holding[lane].SetHolding(false);
+                _pool.Release(_holding[lane]);
+                _holding[lane] = null;
+            }
         }
 
         private NoteView CreateNote() => Instantiate(_notePrefab, transform);

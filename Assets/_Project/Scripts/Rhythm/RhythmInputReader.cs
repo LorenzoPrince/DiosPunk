@@ -17,6 +17,9 @@ namespace DiosPunk.Rhythm
         /// <summary>laneIndex, timestamp del input en la línea de tiempo de Time.realtimeSinceStartup.</summary>
         public event Action<int, double> LanePressed;
 
+        /// <summary>laneIndex, timestamp al soltar la tecla (cierre de notas alargadas). Misma línea de tiempo que LanePressed.</summary>
+        public event Action<int, double> LaneReleased;
+
         private LaneInputSet _set;
 
         /// <summary>Emite un input sintético (bot de depuración) con el timestamp indicado.</summary>
@@ -25,9 +28,16 @@ namespace DiosPunk.Rhythm
             LanePressed?.Invoke(lane, inputRealtime);
         }
 
+        /// <summary>Emite un soltado sintético (bot de depuración / pruebas de notas alargadas).</summary>
+        public void InjectLaneRelease(int lane, double inputRealtime)
+        {
+            LaneReleased?.Invoke(lane, inputRealtime);
+        }
+
         private void Awake()
         {
-            _set = new LaneInputSet((lane, time) => LanePressed?.Invoke(lane, time));
+            _set = new LaneInputSet((lane, time) => LanePressed?.Invoke(lane, time),
+                (lane, time) => LaneReleased?.Invoke(lane, time));
         }
 
         private void OnEnable() => _set.Enable();
