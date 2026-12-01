@@ -27,7 +27,8 @@ namespace DiosPunk.Flow
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => s_graceUntil = 0f;
 
-        private static bool HoverMuted => MenuIntroAnimator.IsPlaying || Time.unscaledTime < s_graceUntil;
+        private static bool HoverMuted =>
+            MenuIntroAnimator.IsPlaying || MenuPanTransition.IsPlaying || Time.unscaledTime < s_graceUntil;
 
         private void Awake()
         {

@@ -272,6 +272,7 @@ namespace DiosPunk.Rhythm.Editor
 
             RectTransform mainRoot = CreateScreenRoot(ui, "MainMenuScreen", Dark, a.White);
             var mainMenu = BuildMainMenu(mainRoot, a.Panel, a.White);
+            // Sobre el menú (las dos comparten fondo e ilustración): se crea justo después para dibujarse encima.
             RectTransform selectRoot = CreateScreenRoot(ui, "LevelSelectScreen", Dark, a.White);
             var levelSelect = BuildLevelSelect(selectRoot, a.Panel);
             RectTransform optionsRoot = CreateScreenRoot(ui, "OptionsScreen", Dark, a.White);
@@ -292,14 +293,20 @@ namespace DiosPunk.Rhythm.Editor
             SetRefs(flow, ("_catalog", catalog), ("_mainMenu", mainMenu), ("_levelSelect", levelSelect),
                 ("_options", options), ("_credits", credits), ("_calibration", calibration), ("_music", menuMusic));
 
+            // Con arte (ADR-053) el menú y el selector comparten fondo e ilustración y se deslizan uno sobre el otro (paneo): las
+            // dos pantallas permanecen activas en ambos estados y MenuPanTransition decide qué se ve, qué se bloquea y cuándo.
+            bool pan = selectRoot.Find("LevelLayer") != null && mainRoot.Find("Foreground") != null;
+            GameState[] shared = pan ? new[] { GameState.MainMenu, GameState.LevelSelect } : null;
             var panels = new[]
             {
-                MakePanel(mainRoot.gameObject, false, GameState.MainMenu),
-                MakePanel(selectRoot.gameObject, false, GameState.LevelSelect),
+                MakePanel(mainRoot.gameObject, false, pan ? shared : new[] { GameState.MainMenu }),
+                MakePanel(selectRoot.gameObject, false, pan ? shared : new[] { GameState.LevelSelect }),
                 MakePanel(optionsRoot.gameObject, false, GameState.Options),
                 MakePanel(creditsRoot.gameObject, false, GameState.Credits),
                 MakePanel(calibrationRoot.gameObject, false, GameState.Calibration)
             };
+
+            if (pan) AddMenuPanTransition(flowGo, flow, mainRoot, selectRoot);
             SetRefs(screenManager, ("_flow", flow));
             SetRefArray(screenManager, "_panels", panels);
 
@@ -310,6 +317,29 @@ namespace DiosPunk.Rhythm.Editor
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);
+        }
+
+        /// <summary>Conecta el paneo menú ↔ selector (ADR-053): capas del menú, ilustración, hoja, cable y los botones que reciben el foco.</summary>
+        private static void AddMenuPanTransition(GameObject flowGo, MenuFlowController flow, RectTransform mainRoot, RectTransform selectRoot)
+        {
+            var pan = flowGo.AddComponent<MenuPanTransition>();
+            RectTransform logoPan = (RectTransform)mainRoot.Find("LogoPan");
+            RectTransform foreground = (RectTransform)mainRoot.Find("Foreground");
+            RectTransform illustrationPan = (RectTransform)mainRoot.Find("IllustrationPan");
+            RectTransform levelLayer = (RectTransform)selectRoot.Find("LevelLayer");
+
+            SetRefs(pan, ("_flow", flow), ("_menuGroup", foreground.GetComponent<CanvasGroup>()),
+                ("_illustrationPan", illustrationPan), ("_levelLayer", levelLayer),
+                ("_levelGroup", levelLayer.GetComponent<CanvasGroup>()),
+                ("_levelCable", levelLayer.Find("LevelCable").GetComponent<SelectionMarker>()),
+                ("_levelDefaultSelection", levelLayer.Find("Sheet/Level1Button").gameObject),
+                ("_menuDefaultSelection", foreground.Find("PlayButton").gameObject),
+                ("_menuIntro", mainRoot.GetComponent<MenuIntroAnimator>()));
+            SetRefArray(pan, "_menuLayers", new Object[] { logoPan, foreground });
+
+            var so = new SerializedObject(pan);
+            so.FindProperty("_illustrationPanX").floatValue = LevelIllustrationLeftX - MenuIllustrationLeftX;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static BuiltAssets ReloadAssets(BuiltAssets old)
@@ -398,6 +428,9 @@ namespace DiosPunk.Rhythm.Editor
 
         private static LevelSelectScreen BuildLevelSelect(RectTransform root, Sprite panel)
         {
+            // Arte definitivo (Imports/Art/Menu_Niveles): si falta algún archivo cae al selector placeholder de abajo.
+            if (LevelSelectArtAvailable()) return BuildLevelSelectWithArt(root);
+
             FindOrCreateText(root, "Title", "SELECTOR DE NIVELES", 90f, TextAlignmentOptions.Center, Center, Center,
                 new Vector2(0f, 330f), new Vector2(1400f, 130f), Color.white);
 

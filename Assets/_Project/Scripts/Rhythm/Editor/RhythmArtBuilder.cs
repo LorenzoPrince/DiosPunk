@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using DiosPunk.Flow;
 using TMPro;
@@ -255,35 +255,47 @@ namespace DiosPunk.Rhythm.Editor
                 Vector2.zero, Vector2.zero, Image.Type.Simple);
             Stretch(bg.rectTransform);
 
-            Sprite illustration = Art("Menu_Principal/DiosPunk_Ilustracion.png");
-            Image illustrationImage = FindOrCreateImage(root, "ArtIllustration", illustration, Color.white, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                Vector2.zero, illustration.rect.size, Image.Type.Simple);
+            // Capas que se deslizan en el paneo hacia el selector de niveles (ADR-053). Son contenedores a pantalla completa
+            // (sin offsets), así que sus hijos conservan exactamente los anclajes y posiciones de antes y la entrada en cascada
+            // (MenuIntroAnimator) sigue animando cada elemento por separado.
+            RectTransform logoPan = CreateStretchLayer(root, "LogoPan");             // banner del logo (detrás de la ilustración)
+            RectTransform illustrationPan = CreateStretchLayer(root, "IllustrationPan");
+            RectTransform foreground = CreateStretchLayer(root, "Foreground");        // cable, botones y PARTIDA NUEVA
+            GetOrAdd<CanvasGroup>(foreground.gameObject);                              // bloquea la entrada cuando el menú no está activo
 
-            Image logo = FindOrCreateImage(root, "ArtLogo", Art("Menu_Principal/Título_Logo.png"), Color.white, new Vector2(0.5f, 1f),
+            // La ilustración ANCHA de Menu_Niveles (1702 px) es la del menú (1327 px) con el mástil de la guitarra: una sola imagen
+            // sirve para las dos pantallas y el paneo la desliza sin cortes. Con su borde izquierdo en x = 593 (= 1920 − 1327) la
+            // parte que sobra queda fuera de pantalla y el menú se ve exactamente igual que antes.
+            Sprite illustration = Art("Menu_Niveles/DiosPunk_Ilustracion.png") ?? Art("Menu_Principal/DiosPunk_Ilustracion.png");
+            Image illustrationImage = FindOrCreateImage(illustrationPan, "ArtIllustration", illustration, Color.white, Vector2.zero, Vector2.zero,
+                new Vector2(MenuIllustrationLeftX, 0f), illustration.rect.size, Image.Type.Simple);
+
+            Image logo = FindOrCreateImage(logoPan, "ArtLogo", Art("Menu_Principal/Título_Logo.png"), Color.white, new Vector2(0.5f, 1f),
                 new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 413f), Image.Type.Simple);
             logo.rectTransform.anchorMin = new Vector2(0f, 1f);
             logo.rectTransform.anchorMax = new Vector2(1f, 1f);
             logo.rectTransform.sizeDelta = new Vector2(0f, 413f);
 
-            // Orden de capas (de atrás hacia adelante): fondo → banner del logo → ilustración → cable → botones. El papel
+            // Orden de capas (de atrás hacia adelante): fondo → banner del logo → ilustración → cable y botones. El papel
             // rasgado del banner cruza la cabeza del guitarrista: la ilustración va encima (como en el boceto) y el texto
-            // "DIOS PUNK" no se pisa porque queda a la izquierda de la ilustración. Se fija explícitamente porque los objetos
-            // ya existentes en la escena conservan su orden al regenerar.
+            // "DIOS PUNK" no se pisa porque queda a la izquierda de la ilustración (ADR-049). Se fija explícitamente porque los
+            // objetos ya existentes en la escena conservan su orden al regenerar.
             bg.transform.SetSiblingIndex(0);
-            logo.transform.SetSiblingIndex(1);
-            illustrationImage.transform.SetSiblingIndex(2);
+            logoPan.SetSiblingIndex(1);
+            illustrationPan.SetSiblingIndex(2);
+            foreground.SetSiblingIndex(3);
 
             // Cable de selección (Hover_Selección): se dibuja antes que los botones para quedar detrás.
             Sprite cableSprite = Art("Menu_Principal/Hover_Selección.png");
-            Image cable = FindOrCreateImage(root, "SelectionCable", cableSprite, Color.white, topLeft, new Vector2(1f, 0.5f),
+            Image cable = FindOrCreateImage(foreground, "SelectionCable", cableSprite, Color.white, topLeft, new Vector2(1f, 0.5f),
                 Vector2.zero, cableSprite.rect.size, Image.Type.Simple);
             var marker = GetOrAdd<SelectionMarker>(cable.gameObject);
 
             // Posiciones (centro de cada botón) tomadas del boceto, en px desde la esquina superior izquierda.
-            Button play = CreateArtButton(root, "PlayButton", Art("Menu_Principal/Boton_Jugar.png"), topLeft, new Vector2(402f, -442f * yFix), 1f);
-            Button options = CreateArtButton(root, "OptionsButton", Art("Menu_Principal/Boton_Opciones.png"), topLeft, new Vector2(288f, -605f * yFix), 1f);
-            Button credits = CreateArtButton(root, "CreditsButton", Art("Menu_Principal/Boton_Creditos.png"), topLeft, new Vector2(370f, -785f * yFix), 1f);
-            Button quit = CreateArtButton(root, "QuitButton", Art("Menu_Principal/Boton_Salir.png"), topLeft, new Vector2(264f, -957f * yFix), 1f);
+            Button play = CreateArtButton(foreground, "PlayButton", Art("Menu_Principal/Boton_Jugar.png"), topLeft, new Vector2(402f, -442f * yFix), 1f);
+            Button options = CreateArtButton(foreground, "OptionsButton", Art("Menu_Principal/Boton_Opciones.png"), topLeft, new Vector2(288f, -605f * yFix), 1f);
+            Button credits = CreateArtButton(foreground, "CreditsButton", Art("Menu_Principal/Boton_Creditos.png"), topLeft, new Vector2(370f, -785f * yFix), 1f);
+            Button quit = CreateArtButton(foreground, "QuitButton", Art("Menu_Principal/Boton_Salir.png"), topLeft, new Vector2(264f, -957f * yFix), 1f);
 
             // El texto "JUGAR" viene dibujado: la etiqueta de código (CONTINUAR / JUGAR) queda oculta pero referenciada.
             TMP_Text playLabel = FindOrCreateText(play.transform, "Label", "JUGAR", 10f, TextAlignmentOptions.Center, Center, Center,
@@ -302,7 +314,7 @@ namespace DiosPunk.Rhythm.Editor
 
             // PARTIDA NUEVA: sin arte propio, enlace de texto sobre la ilustración (esquina inferior derecha). UBICACIÓN
             // PROVISIONAL hasta que Arte dibuje su botón; el cable de selección también lo marca.
-            Image newGameHit = FindOrCreateImage(root, "NewGameButton", null, Color.clear, new Vector2(1f, 0f), new Vector2(1f, 0f),
+            Image newGameHit = FindOrCreateImage(foreground, "NewGameButton", null, Color.clear, new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-40f, 40f), new Vector2(330f, 64f), Image.Type.Simple);
             newGameHit.raycastTarget = true;
             TMP_Text newGameLabel = FindOrCreateText(newGameHit.transform, "Label", "PARTIDA NUEVA", 36f, TextAlignmentOptions.Right,
@@ -371,6 +383,447 @@ namespace DiosPunk.Rhythm.Editor
             return screen;
         }
 
+        // ---------------- Selector de niveles con arte (ADR-053) ----------------
+
+        // Borde izquierdo de la ilustración ancha cuando se ve el menú (1920 − 1327) y cuando se ve el selector (medido sobre el
+        // boceto: la punta del mástil queda en x = 1135 y la imagen mide 1702 → borde izquierdo en −555). Diferencia = el paneo.
+        private const float MenuIllustrationLeftX = 593f;
+        private const float LevelIllustrationLeftX = -555f;
+
+        // Todo medido sobre "Thumbnail placeholders.png" (1920 × 1090) y por correlación contra Lista_Niveles.png (585 × 769):
+        // la hoja está a escala 1 con su esquina superior izquierda en (1137, 161).
+        private static readonly Vector2 SheetTopLeft = new Vector2(1137f, 161f);
+        private static readonly Vector2 CartelOffsetInSheet = new Vector2(244f, 84f);   // esquina sup. izq. del cartel respecto de la hoja (y + = arriba)
+        private static readonly Vector2 VolverTopLeftInSheet = new Vector2(262f, 654f);
+
+        // Zona de clic de cada nivel dentro de la hoja (esquina sup. izq. y tamaño en px de la hoja). Es la caja de la tinta de su
+        // rótulo, recortada donde dos filas se solapan unos px (nivel 2 y 3).
+        private static readonly Rect[] RowHotspots =
+        {
+            new Rect(55f, 128f, 457f, 79f),
+            new Rect(41f, 239f, 456f, 74f),
+            new Rect(45f, 313f, 470f, 87f),
+            new Rect(39f, 418f, 503f, 94f),
+            new Rect(29f, 513f, 492f, 107f)
+        };
+
+        // Esquina superior izquierda de cada sprite de rótulo dentro de la hoja (la A tachada va incluida en los de bloqueados).
+        private static readonly Vector2[] RowSpriteTopLeft =
+        {
+            new Vector2(51f, 128f), new Vector2(29f, 235f), new Vector2(29f, 307f), new Vector2(29f, 415f), new Vector2(29f, 511f)
+        };
+
+        private static readonly string[] RowSpriteFiles =
+        {
+            "Lvl_1_Placeholder.png", "Lvl_2_Bloqueado_Placeholder.png", "Lvl_3_Bloqueado_Placeholder.png",
+            "Lvl_4_Bloqueado_Placeholder.png", "Lvl_5_Bloqueado_Placeholder.png"
+        };
+
+        private static bool LevelSelectArtAvailable()
+        {
+            if (!MenuArtAvailable()) return false;
+            string[] needed = { "DiosPunk_Ilustracion.png", "Lista_Niveles.png", "Cartel_Niveles.png", "Hover_Seleccion.png", "Botón_Volver.png" };
+            for (int i = 0; i < needed.Length; i++)
+            {
+                if (Art("Menu_Niveles/" + needed[i]) == null) return false;
+            }
+            for (int i = 0; i < RowSpriteFiles.Length; i++)
+            {
+                if (Art("Menu_Niveles/" + RowSpriteFiles[i]) == null) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Contenedor a pantalla completa (sin offsets) bajo un padre: sus hijos conservan los anclajes del padre.</summary>
+        private static RectTransform CreateStretchLayer(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            Stretch(rt);
+            return rt;
+        }
+
+        /// <summary>
+        /// Selector de niveles sobre el boceto de Menu_Niveles: la hoja de libreta con la cinta "NIVELES" a la derecha (la
+        /// ilustración del guitarrista y el fondo son los del menú, que se deslizan con el paneo). Cada nivel es una zona de clic
+        /// con su rótulo; los bloqueados dejan ver el garabato con la A tachada. Los desbloqueados (2 a 5) tapan el garabato con
+        /// su silueta del color del papel (Cover) y escriben su título. El cable jack (RightOfTarget) apunta al nivel activo y
+        /// VOLVER lleva su propia marca roja. Todo cuelga de "LevelLayer", la capa que entra desde la derecha.
+        /// </summary>
+        private static LevelSelectScreen BuildLevelSelectWithArt(RectTransform root)
+        {
+            const float yFix = 1080f / 1090f; // el arte se diseñó a 1090 px de alto (igual que el menú principal)
+            Vector2 topLeft = new Vector2(0f, 1f);
+
+            // El fondo del selector es transparente: debajo se ven el fondo y la ilustración del menú.
+            if (root.TryGetComponent(out Image rootImage)) rootImage.enabled = false;
+
+            RectTransform layer = CreateStretchLayer(root, "LevelLayer");
+            layer.anchoredPosition = new Vector2(800f, 0f); // oculto a la derecha: el menú es el estado inicial
+            var layerGroup = GetOrAdd<CanvasGroup>(layer.gameObject);
+            layerGroup.interactable = false;
+            layerGroup.blocksRaycasts = false;
+
+            // ---- Hoja
+            Sprite sheetSprite = Art("Menu_Niveles/Lista_Niveles.png");
+            Image sheet = FindOrCreateImage(layer, "Sheet", sheetSprite, Color.white, topLeft, topLeft,
+                new Vector2(SheetTopLeft.x, -SheetTopLeft.y * yFix), sheetSprite.rect.size, Image.Type.Simple);
+            RectTransform sheetRt = sheet.rectTransform;
+
+            // ---- Cartel "NIVELES" pegado con cinta en la esquina superior derecha
+            Sprite cartelSprite = Art("Menu_Niveles/Cartel_Niveles.png");
+            FindOrCreateImage(sheetRt, "Cartel", cartelSprite, Color.white, topLeft, topLeft,
+                CartelOffsetInSheet, cartelSprite.rect.size, Image.Type.Simple);
+
+            // ---- Siluetas del color del papel (tapan el garabato de un nivel desbloqueado)
+            var covers = new Image[5];
+            CoverResult[] coverArt = CreateRowCovers("Menu_Niveles/Lista_Niveles.png");
+            for (int i = 1; i < 5; i++)
+            {
+                covers[i] = FindOrCreateImage(sheetRt, "Level" + (i + 1) + "Cover", coverArt[i].sprite, Color.white, topLeft, topLeft,
+                    new Vector2(coverArt[i].topLeft.x, -coverArt[i].topLeft.y), coverArt[i].size, Image.Type.Simple);
+            }
+            // ---- Cable jack (entra desde la derecha; se activa por script tras el paneo)
+            Sprite cableSprite = Art("Menu_Niveles/Hover_Seleccion.png");
+            Image cable = FindOrCreateImage(layer, "LevelCable", cableSprite, Color.white, topLeft, topLeft,
+                Vector2.zero, cableSprite.rect.size, Image.Type.Simple);
+            var marker = GetOrAdd<SelectionMarker>(cable.gameObject);
+
+            // ---- Zonas de clic de los 5 niveles
+            var buttons = new Button[5];
+            var labels = new TMP_Text[5];
+            var hotspots = new RectTransform[5];
+            var feedback = new LockedLevelFeedback[5];
+            for (int i = 0; i < 5; i++)
+            {
+                Rect hs = RowHotspots[i];
+                Image hit = FindOrCreateImage(sheetRt, "Level" + (i + 1) + "Button", null, Color.clear, topLeft, topLeft,
+                    new Vector2(hs.x, -hs.y), hs.size, Image.Type.Simple);
+                hit.raycastTarget = true; // clear: no se ve pero recibe el puntero (igual que PARTIDA NUEVA)
+
+                var button = GetOrAdd<Button>(hit.gameObject);
+                button.transition = Selectable.Transition.ColorTint;
+                button.targetGraphic = null;
+                hotspots[i] = hit.rectTransform;
+                buttons[i] = button;
+                feedback[i] = GetOrAdd<LockedLevelFeedback>(hit.gameObject);
+
+                if (i > 0)
+                {
+                    // Texto del título: vértices blancos y color por ColorTint (el tinte multiplica): negro normal, rojo en hover.
+                    TMP_Text label = FindOrCreateText(hit.transform, "Label", "", 46f, TextAlignmentOptions.MidlineLeft, topLeft,
+                        topLeft, Vector2.zero, Vector2.zero, Color.white);
+                    label.rectTransform.anchorMin = Vector2.zero;
+                    label.rectTransform.anchorMax = Vector2.one;
+                    label.rectTransform.offsetMin = new Vector2(14f, 0f);
+                    label.rectTransform.offsetMax = Vector2.zero;
+                    label.textWrappingMode = TextWrappingModes.NoWrap;
+                    label.overflowMode = TextOverflowModes.Overflow;
+                    labels[i] = label;
+
+                    button.targetGraphic = label;
+                    ColorBlock c = button.colors;
+                    c.normalColor = new Color(0.05f, 0.05f, 0.05f, 1f);
+                    c.highlightedColor = new Color(0.88f, 0.08f, 0.08f, 1f);
+                    c.selectedColor = new Color(0.88f, 0.08f, 0.08f, 1f);
+                    c.pressedColor = new Color(0.6f, 0.04f, 0.04f, 1f);
+                    c.disabledColor = c.normalColor;
+                    c.colorMultiplier = 1f;
+                    c.fadeDuration = 0.08f;
+                    button.colors = c;
+                }
+                else
+                {
+                    button.transition = Selectable.Transition.None; // el nivel 1 ya está dibujado en rojo
+                }
+                AddMarkerTarget(button, marker);
+            }
+
+            // ---- VOLVER: la marca roja se dibuja sobre el rótulo de la hoja (mismos píxeles) al resaltar
+            Sprite volverSprite = Art("Menu_Niveles/Botón_Volver.png");
+            Button back = CreateArtButton(sheetRt, "BackButton", volverSprite, topLeft,
+                new Vector2(VolverTopLeftInSheet.x, -VolverTopLeftInSheet.y), 1f);
+            back.GetComponent<RectTransform>().pivot = topLeft;
+            ColorBlock bc = back.colors;
+            bc.normalColor = new Color(1f, 1f, 1f, 0f); // en reposo se ve el rótulo negro de la hoja
+            bc.highlightedColor = new Color(0.88f, 0.08f, 0.08f, 1f);
+            bc.selectedColor = new Color(0.88f, 0.08f, 0.08f, 1f);
+            bc.pressedColor = new Color(0.6f, 0.04f, 0.04f, 1f);
+            bc.fadeDuration = 0.08f;
+            back.colors = bc;
+            AddMarkerTarget(back, marker);
+
+            // ---- Cable: apunta al nivel 1 al abrirse; la esquina sup. izq. queda sobre el borde derecho de la zona de clic
+            // (medido en el boceto: enchufe 2 px a la derecha del texto y la esquina del sprite 21 px sobre el centro de la fila).
+            SetRefs(marker, ("_marker", cable.rectTransform), ("_defaultTarget", hotspots[0]));
+            var markerSo = new SerializedObject(marker);
+            markerSo.FindProperty("_placement").enumValueIndex = (int)SelectionMarker.Placement.RightOfTarget;
+            markerSo.FindProperty("_offset").vector2Value = new Vector2(2f, 21f);
+            markerSo.ApplyModifiedPropertiesWithoutUndo();
+            cable.gameObject.SetActive(false);
+
+            var screen = GetOrAdd<LevelSelectScreen>(root.gameObject);
+            SetRefArray(screen, "_levelButtons", buttons);
+            SetRefArray(screen, "_levelLabels", labels);
+            SetRefArray(screen, "_hotspots", hotspots);
+            SetRefArray(screen, "_covers", covers);
+            SetRefArray(screen, "_lockedFeedback", feedback);
+            SetRefs(screen, ("_back", back));
+            return screen;
+        }
+
+        private struct CoverResult
+        {
+            public Sprite sprite;
+            public Vector2 topLeft; // esquina superior izquierda en px de la hoja (y hacia abajo)
+            public Vector2 size;
+        }
+
+        /// <summary>
+        /// Siluetas que tapan el garabato de los niveles 2 a 5 (ADR-053). La máscara sale de la PROPIA HOJA (todo píxel más oscuro
+        /// que el papel, que es blanco puro), no del sprite del rótulo: así también se tapan los trazos finos y claros que el sprite
+        /// no incluye. La tinta se agrupa en trazos conectados (con una dilatación de 2 px para unir fragmentos) y cada trazo se
+        /// asigna a la fila cuyo rótulo más se le superpone; así la silueta de una fila nunca toca la A tachada de la vecina,
+        /// aunque sus cajas se solapen unos px. El alfa es esa tinta dilatada 3 px y el RGB, el promedio local (radio 16 px) del
+        /// papel sin tinta de la propia hoja (imágenes integrales): acompaña el grano y el degradé y no deja "fantasma".
+        /// Se escriben en Art/Placeholders y se reimportan como sprite en cada corrida del generador.
+        /// </summary>
+        private static CoverResult[] CreateRowCovers(string sheetPath)
+        {
+            Color32[] sh = ReadPixels(sheetPath, out int sw, out int shh);
+            var results = new CoverResult[5];
+
+            // Rótulos (alfa) por fila, para asignar cada trazo a su fila.
+            var spriteAlpha = new Color32[5][];
+            var spriteW = new int[5];
+            var spriteH = new int[5];
+            for (int r = 1; r < 5; r++) spriteAlpha[r] = ReadPixels("Menu_Niveles/" + RowSpriteFiles[r], out spriteW[r], out spriteH[r]);
+
+            const int inkBelow = 250;           // el papel es 255: todo lo más oscuro es tinta (incluso los trazos finos y claros)
+            const int winX0 = 27, winX1 = 560;  // sin el borde de la hoja ni la sombra del lado derecho
+            const int winY0 = 225, winY1 = 632; // desde bajo el nivel 1 hasta sobre VOLVER
+
+            var ink = new bool[sw * shh];
+            for (int y = winY0; y < winY1; y++)
+            {
+                for (int x = winX0; x < winX1; x++)
+                {
+                    Color32 c = sh[(shh - 1 - y) * sw + x];
+                    ink[y * sw + x] = (c.r + c.g + c.b) / 3 < inkBelow;
+                }
+            }
+            bool[] inkNear = Dilate(ink, sw, shh, 2, winX0, winX1, winY0, winY1);
+
+            // Trazos conectados (8 vecinos) sobre la tinta dilatada.
+            var label = new int[sw * shh];
+            int labels = 0;
+            var stack = new System.Collections.Generic.Stack<int>();
+            for (int y = winY0; y < winY1; y++)
+            {
+                for (int x = winX0; x < winX1; x++)
+                {
+                    int idx = y * sw + x;
+                    if (!inkNear[idx] || label[idx] != 0) continue;
+                    labels++;
+                    label[idx] = labels;
+                    stack.Push(idx);
+                    while (stack.Count > 0)
+                    {
+                        int cur = stack.Pop();
+                        int cx = cur % sw, cy = cur / sw;
+                        for (int dy = -1; dy <= 1; dy++)
+                        {
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                int nx = cx + dx, ny = cy + dy;
+                                if (nx < winX0 || nx >= winX1 || ny < winY0 || ny >= winY1) continue;
+                                int ni = ny * sw + nx;
+                                if (inkNear[ni] && label[ni] == 0) { label[ni] = labels; stack.Push(ni); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Cada trazo pertenece a la fila con la que más se superpone; sin superposición, a la de centro más cercano.
+            var overlap = new int[(labels + 1) * 5];
+            var sumY = new double[labels + 1];
+            var count = new int[labels + 1];
+            for (int y = winY0; y < winY1; y++)
+            {
+                for (int x = winX0; x < winX1; x++)
+                {
+                    int l = label[y * sw + x];
+                    if (l == 0 || !ink[y * sw + x]) continue;
+                    sumY[l] += y; count[l]++;
+                    for (int r = 1; r < 5; r++)
+                    {
+                        int lx = x - (int)RowSpriteTopLeft[r].x, ly = y - (int)RowSpriteTopLeft[r].y;
+                        if (lx < 0 || ly < 0 || lx >= spriteW[r] || ly >= spriteH[r]) continue;
+                        if (spriteAlpha[r][(spriteH[r] - 1 - ly) * spriteW[r] + lx].a > 40) overlap[l * 5 + r]++;
+                    }
+                }
+            }
+            var owner = new int[labels + 1];
+            for (int l = 1; l <= labels; l++)
+            {
+                int best = 0, bestCount = 0;
+                for (int r = 1; r < 5; r++)
+                {
+                    if (overlap[l * 5 + r] > bestCount) { bestCount = overlap[l * 5 + r]; best = r; }
+                }
+                if (best == 0 && count[l] > 0)
+                {
+                    double cy = sumY[l] / count[l], bestDist = double.MaxValue;
+                    for (int r = 1; r < 5; r++)
+                    {
+                        double centre = RowSpriteTopLeft[r].y + spriteH[r] * 0.5;
+                        if (System.Math.Abs(cy - centre) < bestDist) { bestDist = System.Math.Abs(cy - centre); best = r; }
+                    }
+                }
+                owner[l] = best;
+            }
+
+            // Papel sin tinta (de TODA la hoja) para el promedio local: imágenes integrales de R, G, B y cantidad.
+            bool[] inkAny = Dilate(ink, sw, shh, 3, winX0, winX1, winY0, winY1);
+            int iw = sw + 1;
+            var iR = new double[iw * (shh + 1)];
+            var iG = new double[iw * (shh + 1)];
+            var iB = new double[iw * (shh + 1)];
+            var iN = new double[iw * (shh + 1)];
+            for (int y = 0; y < shh; y++)
+            {
+                double rowR = 0, rowG = 0, rowB = 0, rowN = 0;
+                for (int x = 0; x < sw; x++)
+                {
+                    Color32 c = sh[(shh - 1 - y) * sw + x]; // las filas de GetPixels32 van de abajo hacia arriba
+                    if (c.a == 255 && (c.r + c.g + c.b) / 3 >= inkBelow && !inkAny[y * sw + x]) { rowR += c.r; rowG += c.g; rowB += c.b; rowN += 1; }
+                    int i = (y + 1) * iw + (x + 1);
+                    iR[i] = iR[i - iw] + rowR; iG[i] = iG[i - iw] + rowG; iB[i] = iB[i - iw] + rowB; iN[i] = iN[i - iw] + rowN;
+                }
+            }
+
+            const int blur = 16;
+            for (int r = 1; r < 5; r++)
+            {
+                // Tinta de esta fila + su dilatación 3 px.
+                var mine = new bool[sw * shh];
+                int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+                for (int y = winY0; y < winY1; y++)
+                {
+                    for (int x = winX0; x < winX1; x++)
+                    {
+                        int idx = y * sw + x;
+                        if (!ink[idx] || owner[label[idx]] != r) continue;
+                        mine[idx] = true;
+                        if (x < minX) minX = x; if (x > maxX) maxX = x;
+                        if (y < minY) minY = y; if (y > maxY) maxY = y;
+                    }
+                }
+                bool[] cover = Dilate(mine, sw, shh, 3, 0, sw, 0, shh);
+
+                // Caja de la silueta: la tinta de la fila (más margen), siempre dentro de la hoja.
+                int bx0 = Mathf.Max(0, minX - 4), bx1 = Mathf.Min(sw, maxX + 5);
+                int by0 = Mathf.Max(0, minY - 4), by1 = Mathf.Min(shh, maxY + 5);
+                int w = bx1 - bx0, h = by1 - by0;
+                var outPx = new Color32[w * h];
+                for (int y = 0; y < h; y++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        int gx = bx0 + x, gy = by0 + y;
+                        byte a = cover[gy * sw + gx] ? (byte)255 : (byte)0;
+                        int x0 = Mathf.Max(0, gx - blur), x1 = Mathf.Min(sw, gx + blur + 1);
+                        int y0 = Mathf.Max(0, gy - blur), y1 = Mathf.Min(shh, gy + blur + 1);
+                        double n = IntegralSum(iN, iw, x0, y0, x1, y1);
+                        byte rr = 255, gg = 255, bb = 255;
+                        if (n > 0)
+                        {
+                            rr = (byte)(IntegralSum(iR, iw, x0, y0, x1, y1) / n);
+                            gg = (byte)(IntegralSum(iG, iw, x0, y0, x1, y1) / n);
+                            bb = (byte)(IntegralSum(iB, iw, x0, y0, x1, y1) / n);
+                        }
+                        outPx[(h - 1 - y) * w + x] = new Color32(rr, gg, bb, a);
+                    }
+                }
+
+                Directory.CreateDirectory(ArtDir);
+                string path = ArtDir + "/RowCover_" + (r + 1) + "_Placeholder.png";
+                var outTex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                outTex.SetPixels32(outPx);
+                outTex.Apply();
+                File.WriteAllBytes(path, outTex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(outTex);
+
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = 100f;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.alphaIsTransparency = true;
+                importer.SaveAndReimport();
+
+                results[r] = new CoverResult
+                {
+                    sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path),
+                    topLeft = new Vector2(bx0, by0),
+                    size = new Vector2(w, h)
+                };
+            }
+            return results;
+        }
+
+        /// <summary>Dilatación circular de una máscara dentro de una ventana (los píxeles de fuera de la ventana no se tocan).</summary>
+        private static bool[] Dilate(bool[] src, int w, int h, int radius, int x0, int x1, int y0, int y1)
+        {
+            var dst = new bool[src.Length];
+            int r2 = radius * radius + 1;
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    if (!src[y * w + x]) continue;
+                    for (int dy = -radius; dy <= radius; dy++)
+                    {
+                        int yy = y + dy;
+                        if (yy < 0 || yy >= h) continue;
+                        for (int dx = -radius; dx <= radius; dx++)
+                        {
+                            int xx = x + dx;
+                            if (xx < 0 || xx >= w || dx * dx + dy * dy > r2) continue;
+                            dst[yy * w + xx] = true;
+                        }
+                    }
+                }
+            }
+            return dst;
+        }
+
+        // Suma de una imagen integral en [x0,x1) × [y0,y1).
+        private static double IntegralSum(double[] integral, int stride, int x0, int y0, int x1, int y1)
+        {
+            return integral[y1 * stride + x1] - integral[y0 * stride + x1] - integral[y1 * stride + x0] + integral[y0 * stride + x0];
+        }
+        /// <summary>Lee un PNG de Imports/Art directo del disco (sin depender de que la textura importada sea legible).</summary>
+        private static Color32[] ReadPixels(string relativePath, out int width, out int height)
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                tex.LoadImage(File.ReadAllBytes(Path.GetFullPath(ArtImportDir + "/" + relativePath)));
+                width = tex.width;
+                height = tex.height;
+                return tex.GetPixels32();
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
         // ---------------- Pausa con arte ----------------
 
         private static bool PauseArtAvailable()

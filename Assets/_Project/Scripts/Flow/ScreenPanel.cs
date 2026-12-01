@@ -29,7 +29,7 @@ namespace DiosPunk.Flow
             {
                 // Sin cambio de visibilidad: una pantalla visible nunca queda con el grupo bloqueado (salvo mientras corre la
                 // entrada animada, que bloquea los clics a propósito).
-                if (visible && _inputGroup != null && !MenuIntroAnimator.IsPlaying)
+                if (visible && _inputGroup != null && !MenuIntroAnimator.IsPlaying && !MenuPanTransition.IsPlaying)
                 {
                     if (!_inputGroup.interactable) _inputGroup.interactable = true;
                     if (!_inputGroup.blocksRaycasts) _inputGroup.blocksRaycasts = true;

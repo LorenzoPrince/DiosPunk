@@ -25,7 +25,13 @@ namespace DiosPunk.Flow
             /// debajo), y el gancho y la flecha, en el extremo derecho del sprite, sobresalen _rightOverhang del ancho de la
             /// marca más allá del borde derecho del botón, sin cruzar las letras. Funciona con cualquier ancho de palabra.
             /// </summary>
-            BelowTargetRight
+            BelowTargetRight,
+            /// <summary>
+            /// A la derecha del botón, con la esquina superior izquierda del marcador sobre su borde derecho (cable del selector
+            /// de niveles, que entra desde el borde derecho de la pantalla). _offset desplaza desde el centro vertical del botón
+            /// (y positivo = arriba) para que el enchufe quede a la altura del texto.
+            /// </summary>
+            RightOfTarget
         }
 
         [SerializeField] private RectTransform _marker;
@@ -48,10 +54,12 @@ namespace DiosPunk.Flow
         private RectTransform _current;
         private Vector3 _goal;
         private bool _moving;
+        private float _slideSeconds; // > 0 mientras dura una entrada deslizada (SlideIn)
 
         private void OnEnable()
         {
             _moving = false;
+            _slideSeconds = 0f;
             if (_defaultTarget == null) return;
 
             MoveTo(_defaultTarget, true);
@@ -92,6 +100,13 @@ namespace DiosPunk.Flow
                 Vector3 edge = target.TransformPoint(new Vector3(r.xMin, r.center.y, 0f));
                 _goal = edge + new Vector3(_offset.x * worldScale, _offset.y * worldScale, 0f);
             }
+            else if (_placement == Placement.RightOfTarget)
+            {
+                // Esquina superior izquierda del marcador sobre el borde derecho del botón, a la altura de su centro.
+                _marker.pivot = new Vector2(0f, 1f);
+                Vector3 edge = target.TransformPoint(new Vector3(r.xMax, r.center.y, 0f));
+                _goal = edge + new Vector3(_offset.x * worldScale, _offset.y * worldScale, 0f);
+            }
             else
             {
                 bool alignRight = _placement == Placement.BelowTargetRight;
@@ -121,6 +136,19 @@ namespace DiosPunk.Flow
             }
         }
 
+        /// <summary>
+        /// La marca llega a su posición actual desde un desplazamiento en px del canvas (p. ej. el cable del selector, que entra
+        /// desde fuera de la pantalla). Usa un seguimiento más lento (seconds) solo para esta entrada.
+        /// </summary>
+        public void SlideIn(Vector2 fromOffsetPx, float seconds)
+        {
+            if (_marker == null) return;
+            float worldScale = _marker.lossyScale.x > 0f ? _marker.lossyScale.x : 1f;
+            _marker.position = _goal + new Vector3(fromOffsetPx.x * worldScale, fromOffsetPx.y * worldScale, 0f);
+            _slideSeconds = Mathf.Max(0.01f, seconds);
+            _moving = true;
+        }
+
         /// <summary>Vuelve a calcular la posición sobre el último botón marcado (tras animaciones o cambios de layout).</summary>
         public void Refresh()
         {
@@ -131,12 +159,14 @@ namespace DiosPunk.Flow
         {
             if (!_moving) return;
 
-            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime / (_followSeconds * 0.4f));
+            float follow = _slideSeconds > 0f ? _slideSeconds : _followSeconds;
+            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime / (follow * 0.4f));
             Vector3 p = Vector3.Lerp(_marker.position, _goal, k);
             if ((p - _goal).sqrMagnitude < 0.25f)
             {
                 p = _goal;
                 _moving = false;
+                _slideSeconds = 0f;
             }
             _marker.position = p;
         }

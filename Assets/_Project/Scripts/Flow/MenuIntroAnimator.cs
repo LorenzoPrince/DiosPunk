@@ -66,6 +66,15 @@ namespace DiosPunk.Flow
             Apply(0f);
         }
 
+        /// <summary>
+        /// Termina la entrada de inmediato (si está en curso) dejando todo en su estado final. La usa MenuPanTransition cuando la
+        /// escena arranca directamente en el selector de niveles y la cascada del menú no debe verse.
+        /// </summary>
+        public void CompleteNow()
+        {
+            if (_running) Finish();
+        }
+
         private void OnDisable()
         {
             // Si la pantalla se oculta a mitad de la entrada, todo queda en su estado final: nunca queda un elemento en alpha 0
