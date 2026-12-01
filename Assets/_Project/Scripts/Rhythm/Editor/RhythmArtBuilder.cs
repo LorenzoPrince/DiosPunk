@@ -161,7 +161,8 @@ namespace DiosPunk.Rhythm.Editor
             // que usa la proyección cónica; _perspectiveStrength 1 = perspectiva real (ADR-050).
             float depthRatio = (bottom[3] - bottom[0]) / (top[3] - top[0]);
             so.FindProperty("_noteTopScale").floatValue = Mathf.Clamp(1f / depthRatio, 0.1f, 1f);
-            so.FindProperty("_perspectiveStrength").floatValue = 1f;
+            // 0,75 (ADR-050): mezcla 75 % cónica / 25 % lineal; mantiene la perspectiva y hace más legible el tramo final.
+            so.FindProperty("_perspectiveStrength").floatValue = 0.75f;
             so.FindProperty("_keyLabelOffsetY").floatValue = 0f; // rótulo centrado sobre el receptáculo
 
             SetSpriteArray(so.FindProperty("_perfect"), i => Art("PrimerNivel_Peatonal/Perfect_" + (i + 1) + ".png"), 2);

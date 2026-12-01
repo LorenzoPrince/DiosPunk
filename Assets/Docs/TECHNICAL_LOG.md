@@ -447,7 +447,24 @@ Una entrada por decisión; nunca se borran (si cambian: `Superseded by ADR-XXX`)
 - **No incluido:** el punto de impacto de los proyectiles y el anillo del escudo (y = −4,35, ADR-030) no se movieron. El Nivel 1 no tiene debuffs; si un nivel con tema los usa, conviene revisar esa altura.
 
 ### ADR-050 — Pista un 22 % más chica, proyección perspectiva cónica y notas alargadas (hold) placeholder
-- **Estado:** Aceptada (compilado y regenerado sin errores ni warnings propios; perspectiva y colas verificadas con render en el editor; **juicio del hold sin probar en Play Mode**, ver Pendiente) · **Fecha:** 2026-11-30 · Modifica ADR-049 y ADR-044 (geometría de caída) y ADR-007 (juicio).
+- **Estado:** Aceptada (compilado y regenerado sin errores ni warnings propios; perspectiva y colas verificadas con render en el editor; **juicio del hold verificado con reloj simulado: 8 casos OK**; sin probar jugando con teclado real) · **Fecha:** 2026-11-30 (cierre 2026-12-01) · Modifica ADR-049 y ADR-044 (geometría de caída) y ADR-007 (juicio).
+- **Cierre (2026-12-01):**
+  - **`_perspectiveStrength` = 0,75** en `Stage_01_Peatonal` (feedback en vivo: la aceleración se siente bien pero el tramo de los últimos 0,2 s era apenas brusco). Mezcla 75 % cónica / 25 % lineal: se mantiene la perspectiva y el final es más legible. Se fija en `CreateStage01` (`RhythmArtBuilder`), así que regenerar no lo pisa. Si hace falta afinar, se cambia el mismo valor.
+  - **Holds de prueba en el Nivel 2** (`Song_02_SuenosPunkRock`, `RhythmLevelContentBuilder.AddTestHolds`): 3 notas alargadas en la zona de media densidad, en los beats 4, 8 y 12 con 2, 1,5 y 3 beats de duración. Valores generados: carril 1 a 4,18 s (1,09 s), carril 2 a 6,36 s (0,82 s) y carril 0 a 8,55 s (1,64 s). Terminan antes de la siguiente nota de su carril. Se reaplican en cada regeneración (el chart de ese nivel se genera por código). **El chart definitivo del Nivel 1 no se tocó** (0 holds de 75 notas). Nivel 2 sin tema de arte: usa los visuales placeholder (cola teñida con el color del carril).
+  - **Prueba del juicio del hold** (banco temporal en el editor, ya borrado): reloj simulado con pasos de 5 ms y ventanas por defecto (Perfect ±55, Good ±115, Bad ±155); `SongClock` fijado por reflexión (SongTime = JudgementTime = t, sin latencia). Se invocaron `Awake`/`OnEnable` a mano porque en modo edición Unity no los ejecuta. Un play real por script no es posible con el editor sin foco: `dspTime` no avanza. Resultados (cabeza, cierre):
+
+| # | Caso | Resultado |
+|---|---|---|
+| 1 | Mantener hasta el final | Perfect, Perfect (combo 2) |
+| 2 | Soltar a mitad | Perfect, Miss |
+| 3 | Soltar 50 ms antes del final | Perfect, Perfect |
+| 4 | No tocar | Miss, Miss |
+| 5 | Cabeza Bad | Bad, Miss |
+| 6 | Cabeza Good + cierre | Good, Perfect |
+| 7 | Nota simple de control | Perfect (un solo juicio) |
+| 8 | Soltar 200 ms antes (fuera de tolerancia) | Perfect, Miss |
+
+  - En todos los casos no queda ninguna nota activa al terminar. **No cubierto por la prueba** (queda para probar jugando): iluminación de la cola al mantener, corte visual al soltar, soltado durante la pausa, notas simultáneas en carriles distintos y los timestamps reales de `InputAction.canceled`.
 - **1. Pista más compacta:** `Stage01Compact = 0,87 × 0,78 ≈ 0,679` (−22 % sobre ADR-049). `artScale` 1,20 → **0,936**, siempre alrededor de la línea de impacto (`hitY = −3,5` fijo).
   - `spawnY` 3,04 → **1,60**.
   - `noteSpeed` 5,51 → **4,30 u/s**: se conserva la anticipación de 1,19 s.
@@ -463,7 +480,7 @@ Una entrada por decisión; nunca se borran (si cambian: `Superseded by ADR-XXX`)
   - **Tiempo de juicio intacto:** `w = 0 ⇔ u = 0`, así que el impacto visual coincide con el instante exacto de `SongClock`, y `w = 1 ⇔ u = 1`, así que la nota nace en el mismo punto. Juicio, lookahead y velocidad por dificultad (`_speedMultiplier`) no cambian.
   - `_noteTopScale` pasa a `1/r` (0,194) para ser coherente con la proyección.
   - Nuevo `StageTheme._perspectiveStrength` (0..1, por defecto **1** = perspectiva real; 0 = mapeo lineal previo) para ajustar de oído/vista sin tocar código.
-  - **Medido** (carril 0, y de pantalla según el tiempo al impacto): 0 s −3,50 · 0,2 s −0,89 · 0,4 s 0,20 · 0,6 s 0,79 · 0,8 s 1,17 · 1,0 s 1,42 · 1,19 s 1,61. En los últimos 0,2 s la nota recorre la mitad de la pista. **Riesgo:** si se siente demasiado rápida al final, bajar `_perspectiveStrength` (p. ej. 0,6) en `Stage_01_Peatonal`.
+  - **Medido con fuerza 1** (carril 0, y de pantalla según el tiempo al impacto): 0 s −3,50 · 0,2 s −0,89 · 0,4 s 0,20 · 0,6 s 0,79 · 0,8 s 1,17 · 1,0 s 1,42 · 1,19 s 1,61. En los últimos 0,2 s la nota recorría la mitad de la pista: por eso se bajó a 0,75 (ver Cierre).
 - **3. Notas alargadas (hold):**
   - **Datos:** `NoteData.durationSeconds` (0 = tap, por defecto; los charts existentes no cambian) y `IsHold`.
   - **Importador:** `SongChartImporter` lee `durationBeats` (en beats, fuente de verdad como `beat`) o `duration` (en segundos), cuenta las alargadas en el log y exporta `duration`. El chart del Nivel 1 no tiene holds (log: "75 notas importadas (0 alargadas)").
@@ -492,10 +509,10 @@ Una entrada por decisión; nunca se borran (si cambian: `Superseded by ADR-XXX`)
   - `NoteView.EnsureInitialized`: `Init` ya no depende de `Awake`.
 - **Verificado:** el render de la pista con notas colocadas por el código real muestra la separación decreciente hacia el fondo y las notas centradas en sus carriles. Mostró también un hold acercándose (cola pálida en perspectiva) y otro mantenido (cabeza fija en la línea, cola iluminada).
 - **Pendiente:**
-  - **Probar el juicio del hold en Play Mode.** El banco de prueba por script se colgó (esperaba que `dspTime` avanzara con el hilo principal bloqueado) y no llegó a medir.
-  - Casos a cubrir: mantener hasta el final, soltar antes, soltar dentro de la tolerancia, no tocar, cabeza Bad.
-  - Sentir la nueva aceleración jugando.
+  - Probar jugando los holds del Nivel 2 (cola iluminada al mantener y corte al soltar) con teclado real.
+  - Sentir la aceleración con 0,75 y ajustar `_perspectiveStrength` si hace falta.
   - Agregar holds a un chart real cuando el área de música los marque.
+  - Con un chart de holds, el HUD de precisión y los resultados cuentan cada cierre como un juicio más (`TotalJudgements`).
 
 <!-- Añadir ADR-051+ debajo -->
 
@@ -581,7 +598,7 @@ Formato: `YYYY-MM-DD · [módulo] · descripción · archivos`
 - 2026-11-04 · [Rhythm/Editor] · Herramienta `DiosPunk/Rhythm/Build Test Setup` (`Assets/_Project/Scripts/Rhythm/Editor/`, asmdef `DiosPunk.Rhythm.Editor`): genera sprites placeholder (`Art/Placeholders`), WAV de metrónomo 120 BPM (`Audio/Placeholders`, PCM mono), `Prefabs/Note.prefab`, `Data/Songs/TestSong_120BPM.asset` (64 notas, 1 por beat) y arma la escena (RhythmTrack, HitBar y=-3.5, cámara ortográfica 5, DebugCanvas + RhythmDebugHUD). Idempotente. Scripts M01/M02 compilan sin errores; en Play Mode inició sin errores, el feel de timing aún no se probó con teclado.
 - 2026-11-04 · [Rhythm/Debug] · Sistema de Debug & Testing: `RhythmHitFeedback` (pads por carril Verde/Amarillo/Rojo), gizmos de ventanas Perfect/Good/Early Miss en `RhythmTrackController`, `RhythmDebugAutoPlayer` (bot: AlwaysPerfect/AlwaysGood/SimulateMisses/HumanRandom gaussiano con semilla), `RhythmDebugTools` (F1 autoplay, F2 reiniciar, F3 pausa, F4 modo bot, +/- latencia ±5 ms; resumen en consola al terminar/pausar; monitor de GC con ProfilerRecorder), `RhythmStats` (media y desvío estándar por Welford). `SongClock` gana `Pause/Resume` y `SongTimeToInputRealtime` (inversa exacta). El builder del escenario agrega todo. Compila sin errores; la prueba end-to-end en Play Mode no se pudo ejecutar con el editor sin foco.
 - 2026-11-04 · [Rhythm] · Validación manual en Play Mode por el equipo: M01/M02 + sistema de debug funcionan según lo esperado (reportado por el usuario; sin cifras de GC/latencia registradas aún).
-- 2026-11-30 · [Rhythm/Arte] · Bloque 2 (ADR-050): pista del Nivel 1 22 % más chica (`artScale` 0,936, `spawnY` 1,60, `noteSpeed` 4,30), proyección perspectiva cónica en `RhythmTrackController.Project` (`StageTheme.DepthRatio`, `_perspectiveStrength`), notas alargadas (`NoteData.durationSeconds`, `durationBeats`/`duration` en el importador, `LaneReleased` en el input, `_holding` y cierre Perfect/Miss en el controlador, cola trapezoidal en `NoteView`). Compilado y regenerado; juicio del hold sin probar en Play Mode.
+- 2026-11-30 · [Rhythm/Arte] · Bloque 2 (ADR-050): pista del Nivel 1 22 % más chica (`artScale` 0,936, `spawnY` 1,60, `noteSpeed` 4,30), proyección perspectiva cónica en `RhythmTrackController.Project` (`StageTheme.DepthRatio`, `_perspectiveStrength`), notas alargadas (`NoteData.durationSeconds`, `durationBeats`/`duration` en el importador, `LaneReleased` en el input, `_holding` y cierre Perfect/Miss en el controlador, cola trapezoidal en `NoteView`). Compilado y regenerado. Cierre 2026-12-01: `_perspectiveStrength` 0,75, 3 holds de prueba en el Nivel 2 (`RhythmLevelContentBuilder.AddTestHolds`) y juicio del hold verificado con reloj simulado (8 casos OK).
 - 2026-11-30 · [Arte/UI] · Bloque 1 (ADR-049): en el menú principal la ilustración pasa por encima del banner del logo (`SetSiblingIndex` en `BuildMainMenuWithArt`); pista del Nivel 1 un 13 % más compacta (`Stage01Compact = 0,87` en `CreateStage01`: `artScale` 1,20, `spawnY` 3,04, `noteSpeed` 5,51) y rótulos de teclas con tamaño proporcional (`StageThemeApplier`). Compilado y regenerado.
 - 2026-11-27 · [UI/Fix] · Bloqueo de entrada de pantallas tapadas (ADR-046): `ScreenPanel._inputGroup` (CanvasGroup por pantalla), `UiInputGuard` en `UiSfxTrigger` y `SelectionMarkerTarget`, `ScreenManager.EnsureValidSelection`, `SelectionMarker.SelectDefaultIfNone`. Compilado y regenerado.
 - 2026-11-27 · [UI/Fix] · Arranque del menú (ADR-047): paso máximo por cuadro y `OnDisable` seguro en `MenuIntroAnimator`, gracia de 0,25 s para hover en `UiSfxTrigger`, `ScreenPanel` restaura el grupo, opción de editor `PlayModeStartSceneSetting` (Play siempre desde MainMenu). Compilado y regenerado.

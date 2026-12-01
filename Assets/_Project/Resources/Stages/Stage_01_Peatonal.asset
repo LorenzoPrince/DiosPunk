@@ -41,7 +41,7 @@ MonoBehaviour:
   _noteSpeed: 4.297895
   _noteTopScale: 0.19360022
   _keyLabelOffsetY: 0
-  _perspectiveStrength: 1
+  _perspectiveStrength: 0.75
   _perfect:
   - {fileID: 21300000, guid: 90d839078e8094a46b7395cadc302c60, type: 3}
   - {fileID: 21300000, guid: 0784cafc1207e824aa5faacf054d3c7a, type: 3}

@@ -32,7 +32,7 @@ MonoBehaviour:
   - targetTimeDSP: 4.181818181818182
     laneIndex: 1
     isDebuffNote: 0
-    durationSeconds: 0
+    durationSeconds: 1.0909091
   - targetTimeDSP: 5.2727272727272725
     laneIndex: 0
     isDebuffNote: 0
@@ -40,7 +40,7 @@ MonoBehaviour:
   - targetTimeDSP: 6.363636363636363
     laneIndex: 2
     isDebuffNote: 0
-    durationSeconds: 0
+    durationSeconds: 0.8181818
   - targetTimeDSP: 7.454545454545454
     laneIndex: 3
     isDebuffNote: 0
@@ -48,7 +48,7 @@ MonoBehaviour:
   - targetTimeDSP: 8.545454545454545
     laneIndex: 0
     isDebuffNote: 1
-    durationSeconds: 0
+    durationSeconds: 1.6363636
   - targetTimeDSP: 9.636363636363637
     laneIndex: 1
     isDebuffNote: 1

@@ -116,11 +116,41 @@ namespace DiosPunk.Rhythm.Editor
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 method.Invoke(song, null);
 
+                // Nivel 2: notas alargadas de prueba al inicio (el chart del Nivel 1 definitivo no se toca).
+                if (i == 1) AddTestHolds(song, spec.bpm);
+
                 EditorUtility.SetDirty(song);
                 AssetDatabase.SaveAssetIfDirty(song);
                 songs[i] = song;
             }
             return songs;
+        }
+
+        // Notas alargadas de prueba (ADR-050) en la zona de media densidad del Nivel 2: beats 4, 8 y 12 con 2, 1,5 y 3 beats
+        // de duración. Cada una termina antes de la siguiente nota de su mismo carril.
+        private static readonly (int beat, float beats)[] TestHolds = { (4, 2f), (8, 1.5f), (12, 3f) };
+
+        private static void AddTestHolds(SongData song, float bpm)
+        {
+            var so = new SerializedObject(song);
+            SerializedProperty notes = so.FindProperty("_notes");
+            double beatSeconds = 60.0 / bpm;
+            int applied = 0;
+
+            for (int h = 0; h < TestHolds.Length; h++)
+            {
+                double t = FirstBeatSeconds + TestHolds[h].beat * beatSeconds;
+                for (int n = 0; n < notes.arraySize; n++)
+                {
+                    SerializedProperty el = notes.GetArrayElementAtIndex(n);
+                    if (System.Math.Abs(el.FindPropertyRelative("targetTimeDSP").doubleValue - t) > 0.001) continue;
+                    el.FindPropertyRelative("durationSeconds").floatValue = (float)(TestHolds[h].beats * beatSeconds);
+                    applied++;
+                    break;
+                }
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Debug.Log("[Levels] Nivel 2: " + applied + " notas alargadas de prueba (beats 4, 8 y 12).");
         }
 
         // ---------------- Niveles ----------------
